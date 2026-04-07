@@ -39,24 +39,30 @@ export default function SpaceCard({ space, user, onDelete }) {
           </div>
         </div>
       </Link>
-      {isOwner && onDelete && (
-        <button
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onDelete(id, space.name);
-          }}
-          className="btn btn-danger"
-          style={{
-            position: 'absolute',
-            top: 10,
-            right: 10,
-            fontSize: 11,
-            padding: '5px 12px',
-          }}
-        >
-          Delete
-        </button>
+      {isOwner && (
+        <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 6 }}>
+          <Link
+            to={`/spaces/${id}?edit=true`}
+            onClick={(e) => e.stopPropagation()}
+            className="btn btn-primary"
+            style={{ fontSize: 11, padding: '5px 12px' }}
+          >
+            Edit
+          </Link>
+          {onDelete && (
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onDelete(id, space.name);
+              }}
+              className="btn btn-danger"
+              style={{ fontSize: 11, padding: '5px 12px' }}
+            >
+              Delete
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

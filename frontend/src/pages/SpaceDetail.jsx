@@ -1,37 +1,69 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { API_URL } from '../config';
 import { timeSlots } from '../data/mockData';
 
 const defaultPhoto = 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&h=400&fit=crop';
+const amenityOptions = ['Wi-Fi', 'Whiteboard', 'Projector', 'Power Outlets', 'Video Conferencing', 'Sound System', 'AC', 'Standing Desks', 'Dual Monitors', 'Mirrors', 'Yoga Mats', 'Free Weights', 'Treadmills', 'Lockers', 'Towels', 'Catering Available', 'Outdoor Seating'];
 
 export default function SpaceDetail({ user }) {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [space, setSpace] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState('');
   const [selectedTime, setSelectedTime] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const [toast, setToast] = useState('');
 
-  useEffect(() => {
-    const fetchSpace = async () => {
-      try {
-        const res = await fetch(`${API_URL}/spaces/${id}`);
-        if (res.ok) {
-          const data = await res.json();
-          setSpace(data);
-        }
-      } catch (err) {
-        console.error('Failed to fetch space:', err);
-      } finally {
-        setLoading(false);
+  // Edit form state
+  const [editForm, setEditForm] = useState(null);
+  const [editImage, setEditImage] = useState(null);
+  const [editImagePreview, setEditImagePreview] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const fetchSpace = async () => {
+    try {
+      const res = await fetch(`${API_URL}/spaces/${id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSpace(data);
       }
-    };
+    } catch (err) {
+      console.error('Failed to fetch space:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchSpace();
   }, [id]);
+
+  // Auto-open edit modal if ?edit=true
+  useEffect(() => {
+    if (
+      space &&
+      user &&
+      space.createdBy === user.userId &&
+      searchParams.get('edit') === 'true' &&
+      !showEdit
+    ) {
+      setEditForm({
+        name: space.name || '',
+        type: space.type || 'Study Room',
+        capacity: space.capacity || 4,
+        description: space.description || '',
+        amenities: [...(space.amenities || [])],
+      });
+      setEditImage(null);
+      setEditImagePreview('');
+      setShowEdit(true);
+    }
+  }, [space]);
 
   if (loading) {
     return <div className="page empty-state"><p>Loading...</p></div>;
@@ -52,7 +84,6 @@ export default function SpaceDetail({ user }) {
   const reviewCount = space.reviewCount || 0;
   const amenities = space.amenities || [];
 
-  // Simulated booked slots (since booking service is not your part)
   const getBookedSlots = (date) => {
     const hash = date.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
     const booked = [];
@@ -78,6 +109,93 @@ export default function SpaceDetail({ user }) {
     setSelectedTime('');
   };
 
+  const openEdit = () => {
+    setEditForm({
+      name: space.name || '',
+      type: space.type || 'Study Room',
+      capacity: space.capacity || 4,
+      description: space.description || '',
+      amenities: [...(space.amenities || [])],
+    });
+    setEditImage(null);
+    setEditImagePreview('');
+    setShowEdit(true);
+  };
+
+
+  const toggleEditAmenity = (amenity) => {
+    setEditForm((prev) => ({
+      ...prev,
+      amenities: prev.amenities.includes(amenity)
+        ? prev.amenities.filter((a) => a !== amenity)
+        : [...prev.amenities, amenity],
+    }));
+  };
+
+  const handleEditImageSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setEditImage(file);
+      setEditImagePreview(URL.createObjectURL(file));
+    }
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editForm.name.trim()) return;
+    setSaving(true);
+
+    try {
+      // 1. Update space fields
+      const res = await fetch(`${API_URL}/spaces/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editForm.name,
+          type: editForm.type,
+          capacity: Number(editForm.capacity),
+          description: editForm.description,
+          amenities: editForm.amenities,
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to update space');
+
+      // 2. If new image, upload to S3 and update photoUrl
+      if (editImage) {
+        const contentType = editImage.type || 'image/jpeg';
+        const uploadRes = await fetch(
+          `${API_URL}/spaces/${id}/upload-url?contentType=${encodeURIComponent(contentType)}`
+        );
+        const uploadData = await uploadRes.json();
+        if (!uploadRes.ok) throw new Error('Failed to get upload URL');
+
+        const s3Res = await fetch(uploadData.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': contentType },
+          body: editImage,
+        });
+        if (!s3Res.ok) throw new Error(`S3 upload failed: ${s3Res.status}`);
+
+        await fetch(`${API_URL}/spaces/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photoUrl: uploadData.photoKey }),
+        });
+      }
+
+      setToast('Space updated!');
+      setShowEdit(false);
+      // Remove ?edit=true from URL to prevent auto-reopen
+      navigate(`/spaces/${id}`, { replace: true });
+      fetchSpace(); // refresh
+    } catch (err) {
+      setToast(err.message);
+    } finally {
+      setSaving(false);
+      setTimeout(() => setToast(''), 3000);
+    }
+  };
+
   return (
     <div className="page" style={{ padding: '16px 24px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
@@ -89,21 +207,30 @@ export default function SpaceDetail({ user }) {
           ← Back
         </button>
         {isOwner && (
-          <button
-            onClick={async () => {
-              if (!window.confirm(`Delete "${space.name}"?`)) return;
-              try {
-                await fetch(`${API_URL}/spaces/${id}`, { method: 'DELETE' });
-                navigate('/spaces');
-              } catch (err) {
-                console.error(err);
-              }
-            }}
-            className="btn btn-danger"
-            style={{ fontSize: 12, padding: '6px 14px' }}
-          >
-            Delete Space
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              onClick={openEdit}
+              className="btn btn-primary"
+              style={{ fontSize: 12, padding: '6px 14px' }}
+            >
+              Edit
+            </button>
+            <button
+              onClick={async () => {
+                if (!window.confirm(`Delete "${space.name}"?`)) return;
+                try {
+                  await fetch(`${API_URL}/spaces/${id}`, { method: 'DELETE' });
+                  navigate('/spaces');
+                } catch (err) {
+                  console.error(err);
+                }
+              }}
+              className="btn btn-danger"
+              style={{ fontSize: 12, padding: '6px 14px' }}
+            >
+              Delete
+            </button>
+          </div>
         )}
       </div>
 
@@ -221,7 +348,7 @@ export default function SpaceDetail({ user }) {
         </div>
       </div>
 
-      {/* Confirmation modal */}
+      {/* Booking confirmation modal */}
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" style={{ padding: 24 }} onClick={(e) => e.stopPropagation()}>
@@ -237,6 +364,106 @@ export default function SpaceDetail({ user }) {
                 <button className="btn btn-primary" style={{ fontSize: 13 }} onClick={confirmBooking}>Confirm</button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Space Modal */}
+      {showEdit && editForm && (
+        <div className="modal-overlay" onClick={() => setShowEdit(false)}>
+          <div className="modal" style={{ maxWidth: 520, maxHeight: '85vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontWeight: 800, fontSize: 20, marginBottom: 16, textAlign: 'center' }}>Edit Space</h3>
+            <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <input
+                className="input"
+                placeholder="Space Name"
+                value={editForm.name}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                required
+              />
+              <select
+                className="input"
+                value={editForm.type}
+                onChange={(e) => setEditForm({ ...editForm, type: e.target.value })}
+              >
+                <option value="Study Room">Study Room</option>
+                <option value="Meeting Room">Meeting Room</option>
+                <option value="Gym Slot">Gym Slot</option>
+              </select>
+              <div>
+                <label style={{ fontSize: 12, color: '#7a6a5a', marginBottom: 4, display: 'block' }}>Capacity</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={editForm.capacity}
+                  onChange={(e) => setEditForm({ ...editForm, capacity: e.target.value })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <textarea
+                className="input"
+                placeholder="Description"
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                rows={3}
+                style={{ resize: 'vertical' }}
+              />
+              <div>
+                <label style={{ fontSize: 12, color: '#7a6a5a', marginBottom: 4, display: 'block' }}>Update Photo (optional)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleEditImageSelect}
+                  style={{ fontSize: 13, color: '#5a4a3a' }}
+                />
+                {editImagePreview && (
+                  <img
+                    src={editImagePreview}
+                    alt="Preview"
+                    style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 10, marginTop: 8 }}
+                  />
+                )}
+              </div>
+              <div>
+                <label style={{ fontSize: 12, color: '#7a6a5a', marginBottom: 6, display: 'block' }}>Amenities</label>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {amenityOptions.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      onClick={() => toggleEditAmenity(a)}
+                      className="btn"
+                      style={{
+                        fontSize: 11,
+                        padding: '4px 10px',
+                        borderRadius: 12,
+                        background: editForm.amenities.includes(a)
+                          ? 'linear-gradient(135deg, #d4713b, #e8a065)'
+                          : 'rgba(212,113,59,0.08)',
+                        color: editForm.amenities.includes(a) ? 'white' : '#d4713b',
+                      }}
+                    >
+                      {a}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowEdit(false)} style={{ flex: 1 }}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={saving}
+                  style={{ flex: 1, opacity: saving ? 0.6 : 1 }}
+                >
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
