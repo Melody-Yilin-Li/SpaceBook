@@ -19,9 +19,10 @@ export default function Spaces() {
     type: 'Study Room',
     capacity: 4,
     description: '',
-    photoUrl: '',
     amenities: [],
   });
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const fetchSpaces = async () => {
@@ -55,12 +56,21 @@ export default function Spaces() {
     }));
   };
 
+  const handleImageSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setImageFile(file);
+      setImagePreview(URL.createObjectURL(file));
+    }
+  };
+
   const handleAddSpace = async (e) => {
     e.preventDefault();
     if (!form.name.trim() || !form.type) return;
     setSubmitting(true);
 
     try {
+      // 1. Create the space
       const res = await fetch(`${API_URL}/spaces`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -69,17 +79,43 @@ export default function Spaces() {
           type: form.type,
           capacity: Number(form.capacity),
           description: form.description,
-          photoUrl: form.photoUrl,
+          photoUrl: '',
           amenities: form.amenities,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create space');
 
+      // 2. If image selected, upload to S3
+      if (imageFile) {
+        const contentType = imageFile.type || 'image/jpeg';
+        const uploadRes = await fetch(
+          `${API_URL}/spaces/${data.spaceId}/upload-url?contentType=${encodeURIComponent(contentType)}`
+        );
+        const uploadData = await uploadRes.json();
+        if (!uploadRes.ok) throw new Error('Failed to get upload URL');
+
+        const s3Res = await fetch(uploadData.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': contentType },
+          body: imageFile,
+        });
+        if (!s3Res.ok) throw new Error(`S3 upload failed: ${s3Res.status}`);
+
+        // 3. Update space with the S3 photo key
+        await fetch(`${API_URL}/spaces/${data.spaceId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photoUrl: uploadData.photoKey }),
+        });
+      }
+
       setToast(`"${data.name}" created successfully!`);
       setShowAdd(false);
-      setForm({ name: '', type: 'Study Room', capacity: 4, description: '', photoUrl: '', amenities: [] });
-      fetchSpaces(); // refresh list
+      setForm({ name: '', type: 'Study Room', capacity: 4, description: '', amenities: [] });
+      setImageFile(null);
+      setImagePreview('');
+      fetchSpaces();
     } catch (err) {
       setToast(err.message);
     } finally {
@@ -161,29 +197,33 @@ export default function Spaces() {
                 <option value="Meeting Room">Meeting Room</option>
                 <option value="Gym Slot">Gym Slot</option>
               </select>
-              <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: 12, color: '#7a6a5a', marginBottom: 4, display: 'block' }}>Capacity</label>
-                  <input
-                    className="input"
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={form.capacity}
-                    onChange={(e) => setForm({ ...form, capacity: e.target.value })}
-                    style={{ width: '100%' }}
+              <div>
+                <label style={{ fontSize: 12, color: '#7a6a5a', marginBottom: 4, display: 'block' }}>Capacity</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={form.capacity}
+                  onChange={(e) => setForm({ ...form, capacity: e.target.value })}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, color: '#7a6a5a', marginBottom: 4, display: 'block' }}>Photo (optional)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageSelect}
+                  style={{ fontSize: 13, color: '#5a4a3a' }}
+                />
+                {imagePreview && (
+                  <img
+                    src={imagePreview}
+                    alt="Preview"
+                    style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 10, marginTop: 8 }}
                   />
-                </div>
-                <div style={{ flex: 2 }}>
-                  <label style={{ fontSize: 12, color: '#7a6a5a', marginBottom: 4, display: 'block' }}>Photo URL (optional)</label>
-                  <input
-                    className="input"
-                    placeholder="https://..."
-                    value={form.photoUrl}
-                    onChange={(e) => setForm({ ...form, photoUrl: e.target.value })}
-                    style={{ width: '100%' }}
-                  />
-                </div>
+                )}
               </div>
               <textarea
                 className="input"

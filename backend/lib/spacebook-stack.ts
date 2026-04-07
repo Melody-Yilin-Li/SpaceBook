@@ -50,8 +50,9 @@ export class SpacebookStack extends cdk.Stack {
       cors: [
         {
           allowedHeaders: ['*'],
-          allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET],
+          allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET, s3.HttpMethods.POST, s3.HttpMethods.HEAD],
           allowedOrigins: ['*'],
+          exposedHeaders: ['ETag'],
           maxAge: 3600,
         },
       ],
