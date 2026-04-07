@@ -5,7 +5,7 @@ import { timeSlots } from '../data/mockData';
 
 const defaultPhoto = 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&h=400&fit=crop';
 
-export default function SpaceDetail() {
+export default function SpaceDetail({ user }) {
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -46,6 +46,7 @@ export default function SpaceDetail() {
     );
   }
 
+  const isOwner = user && space.createdBy && user.userId === space.createdBy;
   const photo = space.photoUrl || space.photo || defaultPhoto;
   const rating = space.rating || 0;
   const reviewCount = space.reviewCount || 0;
@@ -79,13 +80,32 @@ export default function SpaceDetail() {
 
   return (
     <div className="page" style={{ padding: '16px 24px' }}>
-      <button
-        onClick={() => navigate(-1)}
-        className="btn btn-secondary"
-        style={{ marginBottom: 12, fontSize: 12, padding: '6px 14px' }}
-      >
-        ← Back
-      </button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+        <button
+          onClick={() => navigate(-1)}
+          className="btn btn-secondary"
+          style={{ fontSize: 12, padding: '6px 14px' }}
+        >
+          ← Back
+        </button>
+        {isOwner && (
+          <button
+            onClick={async () => {
+              if (!window.confirm(`Delete "${space.name}"?`)) return;
+              try {
+                await fetch(`${API_URL}/spaces/${id}`, { method: 'DELETE' });
+                navigate('/spaces');
+              } catch (err) {
+                console.error(err);
+              }
+            }}
+            className="btn btn-danger"
+            style={{ fontSize: 12, padding: '6px 14px' }}
+          >
+            Delete Space
+          </button>
+        )}
+      </div>
 
       <div className="card" style={{ cursor: 'default', display: 'flex', flexWrap: 'wrap' }}>
         {/* Left: image + info */}

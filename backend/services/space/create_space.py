@@ -42,6 +42,7 @@ def handler(event, context):
             'rating': 0,
             'reviewCount': 0,
             'active': True,
+            'createdBy': body.get('createdBy', ''),
             'createdAt': now,
         }
 

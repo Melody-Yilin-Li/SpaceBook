@@ -34,8 +34,8 @@ export default function App() {
       <Navbar user={user} onLogout={handleLogout} />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/spaces" element={<Spaces />} />
-        <Route path="/spaces/:id" element={<SpaceDetail />} />
+        <Route path="/spaces" element={<Spaces user={user} />} />
+        <Route path="/spaces/:id" element={<SpaceDetail user={user} />} />
         <Route path="/bookings" element={<Bookings />} />
         <Route path="/login" element={<Login user={user} onLogin={handleLogin} />} />
       </Routes>

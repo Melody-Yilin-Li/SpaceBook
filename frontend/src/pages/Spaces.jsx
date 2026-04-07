@@ -5,7 +5,7 @@ import { API_URL } from '../config';
 const types = ['All', 'Study Room', 'Meeting Room', 'Gym Slot'];
 const amenityOptions = ['Wi-Fi', 'Whiteboard', 'Projector', 'Power Outlets', 'Video Conferencing', 'Sound System', 'AC', 'Standing Desks', 'Dual Monitors', 'Mirrors', 'Yoga Mats', 'Free Weights', 'Treadmills', 'Lockers', 'Towels', 'Catering Available', 'Outdoor Seating'];
 
-export default function Spaces() {
+export default function Spaces({ user }) {
   const [spaces, setSpaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('All');
@@ -47,6 +47,19 @@ export default function Spaces() {
     return matchType && matchSearch;
   });
 
+  const handleDelete = async (spaceId, spaceName) => {
+    if (!window.confirm(`Delete "${spaceName}"?`)) return;
+    try {
+      const res = await fetch(`${API_URL}/spaces/${spaceId}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete space');
+      setToast(`"${spaceName}" deleted.`);
+      fetchSpaces();
+    } catch (err) {
+      setToast(err.message);
+    }
+    setTimeout(() => setToast(''), 3000);
+  };
+
   const toggleAmenity = (amenity) => {
     setForm((prev) => ({
       ...prev,
@@ -81,6 +94,7 @@ export default function Spaces() {
           description: form.description,
           photoUrl: '',
           amenities: form.amenities,
+          createdBy: user?.userId || '',
         }),
       });
       const data = await res.json();
@@ -165,7 +179,7 @@ export default function Spaces() {
       ) : filtered.length > 0 ? (
         <div className="spaces-grid">
           {filtered.map((s) => (
-            <SpaceCard key={s.spaceId || s.id} space={s} />
+            <SpaceCard key={s.spaceId || s.id} space={s} user={user} onDelete={handleDelete} />
           ))}
         </div>
       ) : (
