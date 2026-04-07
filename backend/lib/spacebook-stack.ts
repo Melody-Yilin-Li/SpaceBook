@@ -1,0 +1,164 @@
+import * as cdk from 'aws-cdk-lib';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as apigateway from 'aws-cdk-lib/aws-apigateway';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import { Construct } from 'constructs';
+import * as path from 'path';
+
+export class SpacebookStack extends cdk.Stack {
+  constructor(scope: Construct, id: string, props?: cdk.StackProps) {
+    super(scope, id, props);
+
+    // ────────────────────────────────────────────
+    // DynamoDB Tables
+    // ────────────────────────────────────────────
+
+    const usersTable = new dynamodb.Table(this, 'UsersTable', {
+      tableName: 'SpaceBook-Users',
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    usersTable.addGlobalSecondaryIndex({
+      indexName: 'EmailIndex',
+      partitionKey: { name: 'email', type: dynamodb.AttributeType.STRING },
+    });
+
+    const spacesTable = new dynamodb.Table(this, 'SpacesTable', {
+      tableName: 'SpaceBook-Spaces',
+      partitionKey: { name: 'spaceId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    spacesTable.addGlobalSecondaryIndex({
+      indexName: 'TypeIndex',
+      partitionKey: { name: 'type', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'name', type: dynamodb.AttributeType.STRING },
+    });
+
+    // ────────────────────────────────────────────
+    // S3 Bucket for Space Photos
+    // ────────────────────────────────────────────
+
+    const photosBucket = new s3.Bucket(this, 'SpacePhotosBucket', {
+      bucketName: `spacebook-photos-${this.account}`,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+      cors: [
+        {
+          allowedHeaders: ['*'],
+          allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET],
+          allowedOrigins: ['*'],
+          maxAge: 3600,
+        },
+      ],
+    });
+
+    // ────────────────────────────────────────────
+    // Lambda Helpers
+    // ────────────────────────────────────────────
+
+    const createPythonLambda = (
+      name: string,
+      servicePath: string,
+      handler: string,
+      envVars: Record<string, string>,
+    ): lambda.Function => {
+      return new lambda.Function(this, name, {
+        runtime: lambda.Runtime.PYTHON_3_12,
+        code: lambda.Code.fromAsset(path.join(__dirname, '..', 'services', servicePath)),
+        handler: handler,
+        timeout: cdk.Duration.seconds(15),
+        memorySize: 256,
+        environment: envVars,
+      });
+    };
+
+    // ────────────────────────────────────────────
+    // User Service Lambdas
+    // ────────────────────────────────────────────
+
+    const userEnv = { TABLE_NAME: usersTable.tableName };
+
+    const registerFn = createPythonLambda('RegisterFn', 'user', 'register.handler', userEnv);
+    const loginFn = createPythonLambda('LoginFn', 'user', 'login.handler', userEnv);
+    const getProfileFn = createPythonLambda('GetProfileFn', 'user', 'get_profile.handler', userEnv);
+
+    usersTable.grantReadWriteData(registerFn);
+    usersTable.grantReadData(loginFn);
+    usersTable.grantReadData(getProfileFn);
+
+    // ────────────────────────────────────────────
+    // Space Service Lambdas
+    // ────────────────────────────────────────────
+
+    const spaceEnv = {
+      TABLE_NAME: spacesTable.tableName,
+      BUCKET_NAME: photosBucket.bucketName,
+    };
+
+    const createSpaceFn = createPythonLambda('CreateSpaceFn', 'space', 'create_space.handler', spaceEnv);
+    const getSpaceFn = createPythonLambda('GetSpaceFn', 'space', 'get_space.handler', spaceEnv);
+    const listSpacesFn = createPythonLambda('ListSpacesFn', 'space', 'list_spaces.handler', spaceEnv);
+    const updateSpaceFn = createPythonLambda('UpdateSpaceFn', 'space', 'update_space.handler', spaceEnv);
+    const deleteSpaceFn = createPythonLambda('DeleteSpaceFn', 'space', 'delete_space.handler', spaceEnv);
+    const getUploadUrlFn = createPythonLambda('GetUploadUrlFn', 'space', 'get_upload_url.handler', spaceEnv);
+
+    spacesTable.grantReadWriteData(createSpaceFn);
+    spacesTable.grantReadData(getSpaceFn);
+    spacesTable.grantReadData(listSpacesFn);
+    spacesTable.grantReadWriteData(updateSpaceFn);
+    spacesTable.grantReadWriteData(deleteSpaceFn);
+    photosBucket.grantPut(getUploadUrlFn);
+    photosBucket.grantRead(getSpaceFn);
+    photosBucket.grantRead(listSpacesFn);
+
+    // ────────────────────────────────────────────
+    // API Gateway
+    // ────────────────────────────────────────────
+
+    const api = new apigateway.RestApi(this, 'SpacebookApi', {
+      restApiName: 'SpaceBook API',
+      defaultCorsPreflightOptions: {
+        allowOrigins: apigateway.Cors.ALL_ORIGINS,
+        allowMethods: apigateway.Cors.ALL_METHODS,
+        allowHeaders: ['Content-Type', 'Authorization'],
+      },
+    });
+
+    // /users
+    const usersResource = api.root.addResource('users');
+    usersResource.addResource('register').addMethod('POST', new apigateway.LambdaIntegration(registerFn));
+    usersResource.addResource('login').addMethod('POST', new apigateway.LambdaIntegration(loginFn));
+    usersResource.addResource('{userId}').addMethod('GET', new apigateway.LambdaIntegration(getProfileFn));
+
+    // /spaces
+    const spacesResource = api.root.addResource('spaces');
+    spacesResource.addMethod('GET', new apigateway.LambdaIntegration(listSpacesFn));
+    spacesResource.addMethod('POST', new apigateway.LambdaIntegration(createSpaceFn));
+
+    const singleSpace = spacesResource.addResource('{spaceId}');
+    singleSpace.addMethod('GET', new apigateway.LambdaIntegration(getSpaceFn));
+    singleSpace.addMethod('PUT', new apigateway.LambdaIntegration(updateSpaceFn));
+    singleSpace.addMethod('DELETE', new apigateway.LambdaIntegration(deleteSpaceFn));
+
+    singleSpace.addResource('upload-url').addMethod('GET', new apigateway.LambdaIntegration(getUploadUrlFn));
+
+    // ────────────────────────────────────────────
+    // Outputs
+    // ────────────────────────────────────────────
+
+    new cdk.CfnOutput(this, 'ApiUrl', {
+      value: api.url,
+      description: 'SpaceBook API Gateway URL',
+    });
+
+    new cdk.CfnOutput(this, 'PhotosBucketName', {
+      value: photosBucket.bucketName,
+      description: 'S3 bucket for space photos',
+    });
+  }
+}
