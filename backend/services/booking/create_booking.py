@@ -1,7 +1,7 @@
 import json
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 import boto3
 from boto3.dynamodb.conditions import Attr, Key
@@ -33,6 +33,14 @@ def handler(event, context):
                 "body": json.dumps(
                     {"error": "userId, spaceId, startTime and endTime are required"}
                 ),
+            }
+
+        now = datetime.now(timezone.utc).isoformat()
+        if start_time < now:
+            return {
+                "statusCode": 400,
+                "headers": CORS_HEADERS,
+                "body": json.dumps({"error": "Cannot book a time slot in the past"}),
             }
 
         response = table.query(
