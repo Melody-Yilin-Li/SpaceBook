@@ -39,6 +39,25 @@ export class SpacebookStack extends cdk.Stack {
       sortKey: { name: 'name', type: dynamodb.AttributeType.STRING },
     });
 
+    const bookingTable = new dynamodb.Table(this, 'bookingTable', {
+      tableName: 'SpaceBook-Bookings',
+      partitionKey: { name: 'bookingId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    bookingTable.addGlobalSecondaryIndex({
+      indexName: 'SpaceIndex',
+      partitionKey: { name: 'spaceId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'startTime', type: dynamodb.AttributeType.STRING },
+    });
+
+    bookingTable.addGlobalSecondaryIndex({
+      indexName: 'UserIndex',
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'startTime', type: dynamodb.AttributeType.STRING },
+    });
+
     // ────────────────────────────────────────────
     // S3 Bucket for Space Photos
     // ────────────────────────────────────────────
@@ -118,6 +137,22 @@ export class SpacebookStack extends cdk.Stack {
     photosBucket.grantPut(getUploadUrlFn);
     photosBucket.grantRead(getSpaceFn);
     photosBucket.grantRead(listSpacesFn);
+    
+    // ────────────────────────────────────────────
+    // Bookings Service Lambdas
+    // ────────────────────────────────────────────
+    const bookingEnv = { TABLE_NAME: bookingTable.tableName };
+
+    const createBookingFn = createPythonLambda('CreateBookingFn', 'booking', 'create_booking.handler', bookingEnv);
+    const getBookingFn = createPythonLambda('GetBookingFn', 'booking', 'get_booking.handler', bookingEnv);
+    const listBookingsFn = createPythonLambda('ListBookingsFn', 'booking', 'list_bookings.handler', bookingEnv);
+    const cancelBookingFn = createPythonLambda('CancelBookingFn', 'booking', 'cancel_booking.handler', bookingEnv);
+
+    bookingTable.grantReadWriteData(createBookingFn)
+    bookingTable.grantReadData(getBookingFn)
+    bookingTable.grantReadData(listBookingsFn)
+    bookingTable.grantReadWriteData(cancelBookingFn)
+    
 
     // ────────────────────────────────────────────
     // API Gateway
@@ -151,6 +186,16 @@ export class SpacebookStack extends cdk.Stack {
     singleSpace.addMethod('DELETE', new apigateway.LambdaIntegration(deleteSpaceFn));
 
     singleSpace.addResource('upload-url').addMethod('GET', new apigateway.LambdaIntegration(getUploadUrlFn));
+
+    // /bookings
+    const bookingsResource = api.root.addResource('bookings');
+    bookingsResource.addMethod('GET', new apigateway.LambdaIntegration(listBookingsFn));
+    bookingsResource.addMethod('POST', new apigateway.LambdaIntegration(createBookingFn));
+
+    const singleBooking = bookingsResource.addResource('{bookingId}');
+    singleBooking.addMethod('GET', new apigateway.LambdaIntegration(getBookingFn))
+    singleBooking.addResource('cancel').addMethod('PUT', new apigateway.LambdaIntegration(cancelBookingFn) )
+
 
     // ────────────────────────────────────────────
     // Outputs
