@@ -1,23 +1,47 @@
-import { useState } from 'react';
-import { mockBookings } from '../data/mockData';
+import { useState, useEffect } from 'react';
+import { API_URL } from '../config';
 
 export default function Bookings() {
-  const [bookings, setBookings] = useState(mockBookings);
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
+
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+
+  const fetchBookings = async () => {
+    try {
+      const res = await fetch(`${API_URL}/bookings?userId=${user.userId}`);
+      const data = await res.json();
+      setBookings(data.bookings || []);
+    } catch (err) {
+      console.error('Failed to fetch bookings:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchBookings();
+  }, []);
 
   const handleCheckIn = (id) => {
     setBookings((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, checkedIn: true } : b))
+      prev.map((b) => (b.bookingId === id ? { ...b, checkedIn: true } : b))
     );
     setToast('Checked in successfully!');
     setTimeout(() => setToast(''), 3000);
   };
 
-  const handleCancel = (id) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, status: 'cancelled' } : b))
-    );
-    setToast('Booking cancelled.');
+  const handleCancel = async (bookingId) => {
+    try {
+      const res = await fetch(`${API_URL}/bookings/${bookingId}/cancel`, { method: 'PUT' });
+      if (!res.ok) throw new Error('Failed to cancel bookings');
+      setToast(`"${bookingId}" cancelled.`);
+      fetchBookings();
+    } catch (err) {
+      setToast(err.message);
+    }
     setTimeout(() => setToast(''), 3000);
   };
 
@@ -43,11 +67,11 @@ export default function Bookings() {
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 36 }}>
             {active.map((b) => (
-              <div key={b.id} className="card" style={{ display: 'flex', alignItems: 'center', padding: '20px 24px', cursor: 'default', gap: 20, flexWrap: 'wrap' }}>
+              <div key={b.bookingId} className="card" style={{ display: 'flex', alignItems: 'center', padding: '20px 24px', cursor: 'default', gap: 20, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 200 }}>
-                  <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceName}</h4>
+                  <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceId}</h4>
                   <p style={{ fontSize: 13, color: '#7a6a5a' }}>
-                    {b.date} at {b.time}
+                    {b.startTime} ~ {b.endTime}
                   </p>
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -56,13 +80,15 @@ export default function Bookings() {
                       ✓ Checked In
                     </span>
                   ) : (
-                    <button className="btn btn-success" onClick={() => handleCheckIn(b.id)} style={{ fontSize: 13 }}>
+                    <button className="btn btn-success" onClick={() => handleCheckIn(b.bookingId)} style={{ fontSize: 13 }}>
                       Check In
                     </button>
                   )}
-                  <button className="btn btn-danger" onClick={() => handleCancel(b.id)} style={{ fontSize: 13 }}>
-                    Cancel
-                  </button>
+                  {!b.checkedIn && (
+                    <button className="btn btn-danger" onClick={() => handleCancel(b.bookingId)} style={{ fontSize: 13 }}>
+                      Cancel
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -77,11 +103,11 @@ export default function Bookings() {
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {past.map((b) => (
-              <div key={b.id} className="card" style={{ display: 'flex', alignItems: 'center', padding: '20px 24px', cursor: 'default', gap: 20, opacity: 0.6, flexWrap: 'wrap' }}>
+              <div key={b.bookingId} className="card" style={{ display: 'flex', alignItems: 'center', padding: '20px 24px', cursor: 'default', gap: 20, opacity: 0.6, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 200 }}>
-                  <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceName}</h4>
+                  <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceId}</h4>
                   <p style={{ fontSize: 13, color: '#7a6a5a' }}>
-                    {b.date} at {b.time}
+                    {b.startTime} ~ {b.endTime}
                   </p>
                 </div>
                 <span className="badge badge-status-cancelled" style={{ padding: '6px 16px' }}>
