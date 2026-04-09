@@ -69,7 +69,7 @@ export default function Bookings() {
             {active.map((b) => (
               <div key={b.bookingId} className="card" style={{ display: 'flex', alignItems: 'center', padding: '20px 24px', cursor: 'default', gap: 20, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 200 }}>
-                  <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceId}</h4>
+                  <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceName || b.spaceId || 'Unknown Space'}</h4>
                   <p style={{ fontSize: 13, color: '#7a6a5a' }}>
                     {b.startTime} ~ {b.endTime}
                   </p>
@@ -105,7 +105,7 @@ export default function Bookings() {
             {past.map((b) => (
               <div key={b.bookingId} className="card" style={{ display: 'flex', alignItems: 'center', padding: '20px 24px', cursor: 'default', gap: 20, opacity: 0.6, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 200 }}>
-                  <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceId}</h4>
+                  <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceName}</h4>
                   <p style={{ fontSize: 13, color: '#7a6a5a' }}>
                     {b.startTime} ~ {b.endTime}
                   </p>

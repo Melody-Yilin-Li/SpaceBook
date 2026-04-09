@@ -21,6 +21,7 @@ def handler(event, context):
         body = json.loads(event.get("body", "{}"))
         user_id = body.get("userId", "").strip()
         space_id = body.get("spaceId", "").strip()
+        space_name = body.get("spaceName", "")
         start_time = body.get("startTime")
         end_time = body.get("endTime")
         notes = body.get("notes", "")
@@ -58,6 +59,7 @@ def handler(event, context):
             "bookingId": booking_id,
             "userId": user_id,
             "spaceId": space_id,
+            "spaceName": space_name,
             "startTime": start_time,
             "endTime": end_time,
             "status": "confirmed",
