@@ -25,19 +25,23 @@ export default function Bookings() {
     fetchBookings();
   }, []);
 
-  const handleCheckIn = (id) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.bookingId === id ? { ...b, checkedIn: true } : b))
-    );
-    setToast('Checked in successfully!');
+  const handleCheckIn = async (bookingId, spaceName) => {
+    try {
+      const res = await fetch(`${API_URL}/bookings/${bookingId}/checkin`, { method: 'PUT' });
+      if (!res.ok) throw new Error('Failed to check in the booking');
+      setToast(`"${spaceName}" checked in.`);
+      fetchBookings();
+    } catch (err) {
+      setToast(err.message);
+    }
     setTimeout(() => setToast(''), 3000);
   };
 
-  const handleCancel = async (bookingId) => {
+  const handleCancel = async (bookingId, spaceName) => {
     try {
       const res = await fetch(`${API_URL}/bookings/${bookingId}/cancel`, { method: 'PUT' });
       if (!res.ok) throw new Error('Failed to cancel bookings');
-      setToast(`"${bookingId}" cancelled.`);
+      setToast(`"${spaceName}" cancelled.`);
       fetchBookings();
     } catch (err) {
       setToast(err.message);
@@ -91,12 +95,12 @@ export default function Bookings() {
                       ✓ Checked In
                     </span>
                   ) : (
-                    <button className="btn btn-success" onClick={() => handleCheckIn(b.bookingId)} style={{ fontSize: 13 }}>
+                    <button className="btn btn-success" onClick={() => handleCheckIn(b.bookingId, b.spaceName)} style={{ fontSize: 13 }}>
                       Check In
                     </button>
                   )}
                   {!b.checkedIn && (
-                    <button className="btn btn-danger" onClick={() => handleCancel(b.bookingId)} style={{ fontSize: 13 }}>
+                    <button className="btn btn-danger" onClick={() => handleCancel(b.bookingId, b.spaceName)} style={{ fontSize: 13 }}>
                       Cancel
                     </button>
                   )}

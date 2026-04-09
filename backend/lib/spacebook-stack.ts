@@ -147,11 +147,14 @@ export class SpacebookStack extends cdk.Stack {
     const getBookingFn = createPythonLambda('GetBookingFn', 'booking', 'get_booking.handler', bookingEnv);
     const listBookingsFn = createPythonLambda('ListBookingsFn', 'booking', 'list_bookings.handler', bookingEnv);
     const cancelBookingFn = createPythonLambda('CancelBookingFn', 'booking', 'cancel_booking.handler', bookingEnv);
+    const checkInFn = createPythonLambda('checkInFn', 'booking', 'check_in.handler', bookingEnv);
+
 
     bookingTable.grantReadWriteData(createBookingFn)
     bookingTable.grantReadData(getBookingFn)
     bookingTable.grantReadData(listBookingsFn)
     bookingTable.grantReadWriteData(cancelBookingFn)
+    bookingTable.grantReadWriteData(checkInFn)
     
 
     // ────────────────────────────────────────────
@@ -195,6 +198,7 @@ export class SpacebookStack extends cdk.Stack {
     const singleBooking = bookingsResource.addResource('{bookingId}');
     singleBooking.addMethod('GET', new apigateway.LambdaIntegration(getBookingFn))
     singleBooking.addResource('cancel').addMethod('PUT', new apigateway.LambdaIntegration(cancelBookingFn) )
+    singleBooking.addResource('checkin').addMethod('PUT', new apigateway.LambdaIntegration(checkInFn));
 
 
     // ────────────────────────────────────────────
