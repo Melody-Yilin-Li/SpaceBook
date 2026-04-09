@@ -5,6 +5,18 @@ import { timeSlots } from '../data/mockData';
 
 const defaultPhoto = 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&h=400&fit=crop';
 const amenityOptions = ['Wi-Fi', 'Whiteboard', 'Projector', 'Power Outlets', 'Video Conferencing', 'Sound System', 'AC', 'Standing Desks', 'Dual Monitors', 'Mirrors', 'Yoga Mats', 'Free Weights', 'Treadmills', 'Lockers', 'Towels', 'Catering Available', 'Outdoor Seating'];
+const toISO = (date, timeStr) => {
+  const [time, meridiem] = timeStr.split(' ');
+  let [hours, minutes] = time.split(':').map(Number);
+  if (meridiem === 'PM' && hours !== 12) hours += 12;
+  if (meridiem === 'AM' && hours === 12) hours = 0;
+  return `${date}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
+};
+
+const isPast = (date, timeStr) => {
+  const slotTime = new Date(toISO(date, timeStr));
+  return slotTime < new Date();
+};
 
 export default function SpaceDetail({ user }) {
   const { id } = useParams();
@@ -101,12 +113,35 @@ export default function SpaceDetail({ user }) {
     setShowModal(true);
   };
 
-  const confirmBooking = () => {
+  const confirmBooking = async () => {
     setShowModal(false);
-    setToast('Booking confirmed! Check your email for details.');
+    try {
+      const startTime = toISO(selectedDate, selectedTime);
+      const endTime = toISO(selectedDate,
+        timeSlots[timeSlots.indexOf(selectedTime) + 1] || selectedTime
+      );
+
+      const res = await fetch(`${API_URL}/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user?.userId,
+          spaceId: id,
+          spaceName: space.name,
+          startTime,
+          endTime,
+          notes: '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to book');
+      setToast('Booking confirmed!');
+      setSelectedDate('');
+      setSelectedTime('');
+    } catch (err) {
+      setToast(err.message);
+    }
     setTimeout(() => setToast(''), 3000);
-    setSelectedDate('');
-    setSelectedTime('');
   };
 
   const openEdit = () => {
@@ -301,24 +336,26 @@ export default function SpaceDetail({ user }) {
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
                 {timeSlots.map((t) => {
                   const isBooked = bookedSlots.includes(t);
+                  const isPastSlot = selectedDate ? isPast(selectedDate, t) : false;
+                  const isDisabled = isBooked || isPastSlot;
                   const isSelected = selectedTime === t;
                   return (
                     <button
                       key={t}
-                      disabled={isBooked}
+                      disabled={isDisabled}
                       onClick={() => setSelectedTime(t)}
                       className="btn"
                       style={{
                         padding: '4px 10px',
                         fontSize: 11,
-                        background: isBooked
+                        background: isDisabled
                           ? '#e8e0d8'
                           : isSelected
-                          ? 'linear-gradient(135deg, #d4713b, #e8a065)'
-                          : 'rgba(212, 113, 59, 0.08)',
-                        color: isBooked ? '#b0a090' : isSelected ? 'white' : '#d4713b',
-                        cursor: isBooked ? 'not-allowed' : 'pointer',
-                        textDecoration: isBooked ? 'line-through' : 'none',
+                            ? 'linear-gradient(135deg, #d4713b, #e8a065)'
+                            : 'rgba(212, 113, 59, 0.08)',
+                        color: isDisabled ? '#b0a090' : isSelected ? 'white' : '#d4713b',
+                        cursor: isDisabled ? 'not-allowed' : 'pointer',
+                        textDecoration: isDisabled ? 'line-through' : 'none',
                         borderRadius: 10,
                       }}
                     >

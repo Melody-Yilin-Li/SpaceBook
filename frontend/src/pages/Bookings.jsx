@@ -45,6 +45,17 @@ export default function Bookings() {
     setTimeout(() => setToast(''), 3000);
   };
 
+  const formatTime = (isoString) => {
+    const date = new Date(isoString);
+    return date.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  };
+
   const active = bookings.filter((b) => b.status === 'confirmed');
   const past = bookings.filter((b) => b.status === 'cancelled');
 
@@ -71,7 +82,7 @@ export default function Bookings() {
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceName || b.spaceId || 'Unknown Space'}</h4>
                   <p style={{ fontSize: 13, color: '#7a6a5a' }}>
-                    {b.startTime} ~ {b.endTime}
+                    {formatTime(b.startTime)} ~ {formatTime(b.endTime)}
                   </p>
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -107,7 +118,7 @@ export default function Bookings() {
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <h4 style={{ fontWeight: 700, marginBottom: 4 }}>{b.spaceName}</h4>
                   <p style={{ fontSize: 13, color: '#7a6a5a' }}>
-                    {b.startTime} ~ {b.endTime}
+                    {formatTime(b.startTime)} ~ {formatTime(b.endTime)}
                   </p>
                 </div>
                 <span className="badge badge-status-cancelled" style={{ padding: '6px 16px' }}>
