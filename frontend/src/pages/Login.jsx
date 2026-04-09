@@ -47,7 +47,6 @@ export default function Login({ user, onLogin }) {
         setToast(`Account created! Please sign in.`);
         setIsRegister(false);
         setName('');
-        setPassword('');
       } else {
         const res = await fetch(`${API_URL}/users/login`, {
           method: 'POST',

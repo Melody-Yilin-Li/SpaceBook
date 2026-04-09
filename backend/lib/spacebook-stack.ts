@@ -87,10 +87,12 @@ export class SpacebookStack extends cdk.Stack {
     const registerFn = createPythonLambda('RegisterFn', 'user', 'register.handler', userEnv);
     const loginFn = createPythonLambda('LoginFn', 'user', 'login.handler', userEnv);
     const getProfileFn = createPythonLambda('GetProfileFn', 'user', 'get_profile.handler', userEnv);
+    const updateUserFn = createPythonLambda('UpdateUserFn', 'user', 'update_user.handler', userEnv);
 
     usersTable.grantReadWriteData(registerFn);
     usersTable.grantReadData(loginFn);
     usersTable.grantReadData(getProfileFn);
+    usersTable.grantReadWriteData(updateUserFn);
 
     // ────────────────────────────────────────────
     // Space Service Lambdas
@@ -134,7 +136,9 @@ export class SpacebookStack extends cdk.Stack {
     const usersResource = api.root.addResource('users');
     usersResource.addResource('register').addMethod('POST', new apigateway.LambdaIntegration(registerFn));
     usersResource.addResource('login').addMethod('POST', new apigateway.LambdaIntegration(loginFn));
-    usersResource.addResource('{userId}').addMethod('GET', new apigateway.LambdaIntegration(getProfileFn));
+    const singleUser = usersResource.addResource('{userId}');
+    singleUser.addMethod('GET', new apigateway.LambdaIntegration(getProfileFn));
+    singleUser.addMethod('PUT', new apigateway.LambdaIntegration(updateUserFn));
 
     // /spaces
     const spacesResource = api.root.addResource('spaces');

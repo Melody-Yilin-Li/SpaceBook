@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 
 export default function Navbar({ user, onLogout }) {
   console.log('user role in Navbar:', user?.role);
@@ -17,16 +17,17 @@ export default function Navbar({ user, onLogout }) {
         </NavLink>
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{
+            <NavLink to="/profile" style={{
               fontSize: 13,
               fontWeight: 700,
               color: '#d4713b',
               padding: '6px 12px',
               background: 'rgba(212,113,59,0.1)',
               borderRadius: 16,
+              textDecoration: 'none',
             }}>
               Hi, {user.name}
-            </span>
+            </NavLink>
             <button
               onClick={onLogout}
               className="nav-link"

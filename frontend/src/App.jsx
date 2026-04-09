@@ -6,6 +6,7 @@ import Spaces from './pages/Spaces';
 import SpaceDetail from './pages/SpaceDetail';
 import Bookings from './pages/Bookings';
 import Login from './pages/Login';
+import Profile from './pages/Profile';
 import './App.css';
 
 export default function App() {
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="/spaces/:id" element={<SpaceDetail user={user} />} />
         <Route path="/bookings" element={<Bookings />} />
         <Route path="/login" element={<Login user={user} onLogin={handleLogin} />} />
+        <Route path="/profile" element={<Profile user={user} onLogin={handleLogin} />} />
       </Routes>
     </>
   );
