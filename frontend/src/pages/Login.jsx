@@ -57,7 +57,7 @@ export default function Login({ user, onLogin }) {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Login failed');
         localStorage.setItem('token', data.token);
-        onLogin({ userId: data.userId, name: data.name, email: data.email });
+        onLogin({ userId: data.userId, name: data.name, email: data.email, role: data.role });
         navigate('/');
       }
     } catch (err) {

@@ -40,6 +40,7 @@ def handler(event, context):
                 'email': email,
                 'name': name,
                 'passwordHash': password_hash,
+                'role': 'user',
                 'createdAt': now,
             },
             ConditionExpression='attribute_not_exists(userId)',

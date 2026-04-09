@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 
 export default function Navbar({ user, onLogout }) {
+  console.log('user role in Navbar:', user?.role);
   return (
     <nav className="navbar">
       <NavLink to="/" className="navbar-brand">SpaceBook</NavLink>

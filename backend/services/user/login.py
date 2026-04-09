@@ -67,6 +67,7 @@ def handler(event, context):
                 'userId': user['userId'],
                 'name': user['name'],
                 'email': user['email'],
+                'role': user.get('role', 'user'),
             }),
         }
 
