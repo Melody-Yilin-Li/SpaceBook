@@ -29,7 +29,7 @@ A cloud-native shared space booking platform that allows users to discover, rese
 │   ├── bin/app.ts           # CDK app entry point
 │   ├── lib/spacebook-stack.ts  # Infrastructure stack
 │   ├── services/
-│   │   ├── user/            # User microservice (register, login, profile)
+│   │   ├── user/            # User microservice (register, login, profile, update)
 │   │   └── space/           # Space microservice (CRUD, search, photo upload)
 │   ├── cdk.json
 │   └── package.json
@@ -79,11 +79,12 @@ Open http://localhost:5173 in your browser.
 
 ### User Service
 
-| Method | Endpoint              | Description        |
-|--------|-----------------------|--------------------|
-| POST   | `/users/register`     | Register new user  |
-| POST   | `/users/login`        | Login              |
-| GET    | `/users/{userId}`     | Get user profile   |
+| Method | Endpoint              | Description         |
+|--------|-----------------------|---------------------|
+| POST   | `/users/register`     | Register new user   |
+| POST   | `/users/login`        | Login               |
+| GET    | `/users/{userId}`     | Get user profile    |
+| PUT    | `/users/{userId}`     | Update user profile |
 
 ### Space Service
 
@@ -104,6 +105,33 @@ Query parameters for `GET /spaces`:
 
 - **DynamoDB Tables**: `SpaceBook-Users`, `SpaceBook-Spaces`
 - **S3 Bucket**: `spacebook-photos-{accountId}`
-- **Lambda Functions**: One per API endpoint (9 total)
+- **Lambda Functions**: One per API endpoint (10 total)
 - **API Gateway**: Single REST API with CORS enabled
+
+## User Roles
+
+All users are assigned the `user` role by default on registration. The `role` field is backend-controlled and cannot be set by the client.
+
+### Promoting a user to admin
+
+**Option 1: AWS Console**
+
+1. Go to the DynamoDB console and open the `SpaceBook-Users` table
+2. Find the user by their `userId` or search by email via the `EmailIndex` GSI
+3. Edit the item and change the `role` field from `"user"` to `"admin"`
+
+**Option 2: AWS CLI**
+
+```bash
+aws dynamodb update-item \
+  --table-name SpaceBook-Users \
+  --key '{"userId": {"S": "YOUR_USER_ID"}}' \
+  --update-expression "SET #r = :r" \
+  --expression-attribute-names '{"#r": "role"}' \
+  --expression-attribute-values '{":r": {"S": "admin"}}'
+```
+
+Replace `YOUR_USER_ID` with the target user's ID.
+
+After updating, the user must **log out and log back in** for the change to take effect (the role is returned in the login response and cached in the browser).
 
