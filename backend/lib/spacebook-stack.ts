@@ -74,7 +74,13 @@ export class SpacebookStack extends cdk.Stack {
     reviewTable.addGlobalSecondaryIndex({                                                                                                                                                                     
       indexName: 'BookingIndex',                
       partitionKey: { name: 'bookingId', type: dynamodb.AttributeType.STRING },                                                                                                                               
-    }); 
+    });                                                                                                                                                                 
+                                                                                                                                                                                                             
+    reviewTable.addGlobalSecondaryIndex({
+      indexName: 'UserIndex',                                                                                                                                                                                 
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'createdAt', type: dynamodb.AttributeType.STRING },
+    });    
 
     // ────────────────────────────────────────────
     // S3 Bucket for Space Photos

@@ -9,6 +9,7 @@ export default function Bookings() {
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [reviewTarget, setReviewTarget] = useState(null);
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
+  const [reviewedBookingIds, setReviewedBookingIds] = useState(new Set());
 
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
@@ -25,8 +26,16 @@ export default function Bookings() {
     }
   };
 
+  const fetchReviewedBookings = async () => {
+    const res = await fetch(`${API_URL}/reviews?userId=${user.userId}`);
+    const data = await res.json();
+    const ids = new Set((data.reviews || []).map(r => r.bookingId));
+    setReviewedBookingIds(ids);
+  };
+
   useEffect(() => {
     fetchBookings();
+    fetchReviewedBookings();
   }, []);
 
   const handleCheckIn = async (bookingId, spaceName) => {
@@ -71,14 +80,13 @@ export default function Bookings() {
       if (!res.ok) throw new Error(data.error || 'Failed to review');
       setToast('Review submitted!');
       setShowReviewModal(false);
+      fetchReviewedBookings();
     } catch (err) {
       setToast(err.message);
     }
+    setReviewForm({ rating: 5, comment: '' });
     setTimeout(() => setToast(''), 3000);
   };
-
-
-
 
   const formatTime = (isoString) => {
     const date = new Date(isoString);
@@ -137,11 +145,18 @@ export default function Bookings() {
                   )}
 
                   {b.checkedIn && (
-                    <button className="btn btn-primary" style={{ fontSize: 13 }}
-                      onClick={() => { setReviewTarget(b); setShowReviewModal(true); }}>
-                      Write a Review
-                    </button>
+                    reviewedBookingIds.has(b.bookingId) ? (
+                      <span className="badge badge-status-confirmed" style={{ padding: '6px 16px' }}>
+                        ✓ Reviewed
+                      </span>
+                    ) : (
+                      <button className="btn btn-primary" style={{ fontSize: 13 }}
+                        onClick={() => { setReviewTarget(b); setShowReviewModal(true); }}>
+                        Write a Review
+                      </button>
+                    )
                   )}
+
                 </div>
               </div>
             ))}
@@ -199,7 +214,7 @@ export default function Bookings() {
               rows={4} style={{ width: '100%', resize: 'vertical', marginBottom: 16 }} />
 
             <div style={{ display: 'flex', gap: 10 }}>
-              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowReviewModal(false)}>Cancel</button>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => { setShowReviewModal(false); setReviewForm({ rating: 5, comment: '' }); }}>Cancel</button>
               <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleSubmitReview}>Submit</button>
             </div>
           </div>

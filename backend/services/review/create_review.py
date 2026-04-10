@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 import boto3
- from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Key
 
 dynamodb = boto3.resource("dynamodb")
 review_table = dynamodb.Table(os.environ["TABLE_NAME"])
@@ -33,17 +33,17 @@ def handler(event, context):
                     {"error": "userId, spaceId,and bookingId are required"}
                 ),
             }
-        
-        existing = review_table.query(              
-            IndexName='BookingIndex',           
-            KeyConditionExpression=Key('bookingId').eq(booking_id)
-        )                                                                                                                                                                                                         
-        if existing.get('Items'):
-            return {                                                                                                                                                                                              
-                'statusCode': 409,                  
-                'headers': CORS_HEADERS,        
-                'body': json.dumps({'error': 'You have already reviewed this booking'}),
-            }  
+
+        existing = review_table.query(
+            IndexName="BookingIndex",
+            KeyConditionExpression=Key("bookingId").eq(booking_id),
+        )
+        if existing.get("Items"):
+            return {
+                "statusCode": 409,
+                "headers": CORS_HEADERS,
+                "body": json.dumps({"error": "You have already reviewed this booking"}),
+            }
 
         response = booking_table.get_item(Key={"bookingId": booking_id})
         booking = response.get("Item")
