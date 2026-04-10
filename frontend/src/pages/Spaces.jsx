@@ -43,7 +43,7 @@ export default function Spaces({ user }) {
 
   const filtered = spaces.filter((s) => {
     const matchType = filter === 'All' || s.type === filter;
-    const matchSearch = s.name.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = (s.name || '').toLowerCase().includes(search.toLowerCase());
     return matchType && matchSearch;
   });
 

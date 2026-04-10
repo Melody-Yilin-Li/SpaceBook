@@ -27,10 +27,14 @@ export default function Bookings() {
   };
 
   const fetchReviewedBookings = async () => {
-    const res = await fetch(`${API_URL}/reviews?userId=${user.userId}`);
-    const data = await res.json();
-    const ids = new Set((data.reviews || []).map(r => r.bookingId));
-    setReviewedBookingIds(ids);
+    try {
+      const res = await fetch(`${API_URL}/reviews?userId=${user.userId}`);
+      const data = await res.json();
+      const ids = new Set((data.reviews || []).map(r => r.bookingId));
+      setReviewedBookingIds(ids);
+    } catch (err) {
+      console.error('Failed to fetch reviewed bookings:', err);
+    }
   };
 
   useEffect(() => {

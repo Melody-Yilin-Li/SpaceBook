@@ -35,17 +35,15 @@ def handler(event, context):
                 ),
             }
 
-        # TIME CHECK: Set SKIP_TIME_CHECK=true in env vars to disable this during testing.
-        # In production, this prevents users from booking past time slots.
-        skip_time_check = os.environ.get("SKIP_TIME_CHECK", "false") == "true"
-        if not skip_time_check:
-            now = datetime.now(timezone.utc).isoformat()
-            if start_time < now:
-                return {
-                    "statusCode": 400,
-                    "headers": CORS_HEADERS,
-                    "body": json.dumps({"error": "Cannot book a time slot in the past"}),
-                }
+        # PRODUCTION: Uncomment the block below before going live.
+        # Prevents users from booking past time slots.
+        # now = datetime.now(timezone.utc).isoformat()
+        # if start_time < now:
+        #     return {
+        #         "statusCode": 400,
+        #         "headers": CORS_HEADERS,
+        #         "body": json.dumps({"error": "Cannot book a time slot in the past"}),
+        #     }
 
         response = table.query(
             IndexName="SpaceIndex",

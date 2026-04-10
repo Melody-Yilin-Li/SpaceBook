@@ -51,25 +51,22 @@ def handler(event, context):
                 "body": json.dumps({"error": "Booking is already checked in"}),
             }
 
-        # TIME CHECK: Set SKIP_TIME_CHECK=true in env vars to disable this during testing.
-        # In production, check-in is only allowed within 5 minutes after the booking start time.
-        skip_time_check = os.environ.get("SKIP_TIME_CHECK", "false") == "true"
-        if not skip_time_check:
-            now = datetime.now(timezone.utc)
-            start_time = datetime.fromisoformat(item.get("startTime")).replace(tzinfo=timezone.utc)
-
-            if now < start_time:
-                return {
-                    "statusCode": 400,
-                    "headers": CORS_HEADERS,
-                    "body": json.dumps({"error": "Booking has not started yet"}),
-                }
-            if now > start_time + timedelta(minutes=5):
-                return {
-                    "statusCode": 400,
-                    "headers": CORS_HEADERS,
-                    "body": json.dumps({"error": "Check-in window has expired (must check in within 5 minutes of start time)"}),
-                }
+        # PRODUCTION: Uncomment the block below before going live.
+        # Check-in is only allowed within 5 minutes after the booking start time.
+        # now = datetime.now(timezone.utc)
+        # start_time = datetime.fromisoformat(item.get("startTime")).replace(tzinfo=timezone.utc)
+        # if now < start_time:
+        #     return {
+        #         "statusCode": 400,
+        #         "headers": CORS_HEADERS,
+        #         "body": json.dumps({"error": "Booking has not started yet"}),
+        #     }
+        # if now > start_time + timedelta(minutes=5):
+        #     return {
+        #         "statusCode": 400,
+        #         "headers": CORS_HEADERS,
+        #         "body": json.dumps({"error": "Check-in window has expired (must check in within 5 minutes of start time)"}),
+        #     }
 
         table.update_item(
             Key={"bookingId": booking_id},
