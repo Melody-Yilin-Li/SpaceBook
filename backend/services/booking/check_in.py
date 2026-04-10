@@ -1,5 +1,6 @@
 import json
 import os
+from datetime import datetime, timezone, timedelta
 
 import boto3
 
@@ -48,6 +49,22 @@ def handler(event, context):
                 "statusCode": 400,
                 "headers": CORS_HEADERS,
                 "body": json.dumps({"error": "Booking is already checked in"}),
+            }
+
+        now = datetime.now(timezone.utc)
+        start_time = datetime.fromisoformat(item.get("startTime")).replace(tzinfo=timezone.utc)
+
+        if now < start_time:
+            return {
+                "statusCode": 400,
+                "headers": CORS_HEADERS,
+                "body": json.dumps({"error": "Booking has not started yet"}),
+            }
+        if now > start_time + timedelta(minutes=5):
+            return {
+                "statusCode": 400,
+                "headers": CORS_HEADERS,
+                "body": json.dumps({"error": "Check-in window has expired (must check in within 5 minutes of start time)"}),
             }
 
         table.update_item(

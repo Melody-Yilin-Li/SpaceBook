@@ -72,8 +72,17 @@ def handler(event, context):
                 ),
             }
 
+        now = datetime.now(timezone.utc)
+        end_time = datetime.fromisoformat(booking.get("endTime")).replace(tzinfo=timezone.utc)
+        if now < end_time:
+            return {
+                "statusCode": 400,
+                "headers": CORS_HEADERS,
+                "body": json.dumps({"error": "You can only review after the booking has ended"}),
+            }
+
         review_id = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = now.isoformat()
         rating = body.get("rating", 0)
         comment = body.get("comment", "")
 

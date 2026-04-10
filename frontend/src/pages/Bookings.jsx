@@ -41,11 +41,18 @@ export default function Bookings() {
   const handleCheckIn = async (bookingId, spaceName) => {
     try {
       const res = await fetch(`${API_URL}/bookings/${bookingId}/checkin`, { method: 'PUT' });
-      if (!res.ok) throw new Error('Failed to check in the booking');
-      setToast(`"${spaceName}" checked in.`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setToast(`"${spaceName}" checked in successfully!`);
       fetchBookings();
     } catch (err) {
-      setToast(err.message);
+      if (err.message.includes('not started')) {
+        setToast('Your booking has not started yet.');
+      } else if (err.message.includes('5 minutes')) {
+        setToast('Check-in window has closed. You must check in within 5 minutes of start time.');
+      } else {
+        setToast(err.message);
+      }
     }
     setTimeout(() => setToast(''), 3000);
   };
