@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import StarRating from './StarRating';
 
 const defaultPhoto = 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&h=400&fit=crop';
 
@@ -8,8 +9,6 @@ export default function SpaceCard({ space, user, onDelete }) {
   const rating = space.rating || 0;
   const reviewCount = space.reviewCount || 0;
   const amenities = space.amenities || [];
-  const fullStars = Math.floor(rating);
-  const hasHalf = rating % 1 >= 0.5;
   const isOwner = user && space.createdBy && user.userId === space.createdBy;
 
   return (
@@ -23,9 +22,9 @@ export default function SpaceCard({ space, user, onDelete }) {
         <div style={{ padding: '16px 20px 20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span className="badge badge-type">{space.type}</span>
-            <span className="stars">
-              {'★'.repeat(fullStars)}{hasHalf ? '½' : ''}
-              <span style={{ color: '#ccc', marginLeft: 4, fontSize: 12 }}>({reviewCount})</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <StarRating rating={rating} size={13} />
+              <span style={{ color: '#7a6a5a', fontSize: 12 }}>({reviewCount})</span>
             </span>
           </div>
           <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 6 }}>{space.name}</h3>

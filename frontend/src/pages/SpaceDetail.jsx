@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { API_URL } from '../config';
 import { timeSlots } from '../data/mockData';
+import StarRating from '../components/StarRating';
 
 const defaultPhoto = 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&h=400&fit=crop';
 const amenityOptions = ['Wi-Fi', 'Whiteboard', 'Projector', 'Power Outlets', 'Video Conferencing', 'Sound System', 'AC', 'Standing Desks', 'Dual Monitors', 'Mirrors', 'Yoga Mats', 'Free Weights', 'Treadmills', 'Lockers', 'Towels', 'Catering Available', 'Outdoor Seating'];
@@ -119,7 +120,6 @@ export default function SpaceDetail({ user }) {
   const reviewCount = space.reviewCount || 0;
   const amenities = space.amenities || [];
 
-  const fullStars = Math.floor(rating);
 
   const handleBook = () => {
     if (!selectedDate || !selectedTime) return;
@@ -294,7 +294,7 @@ export default function SpaceDetail({ user }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
               <span className="badge badge-type" style={{ fontSize: 11 }}>{space.type}</span>
               <span style={{ fontSize: 12, color: '#7a6a5a' }}>
-                <span className="stars">{'★'.repeat(fullStars)}</span> {rating} ({reviewCount})
+                <StarRating rating={rating} size={13} /> <span style={{ fontSize: 12 }}>{rating} ({reviewCount})</span>
               </span>
             </div>
             <h2 style={{ fontSize: 20, fontWeight: 800, margin: '2px 0' }}>{space.name}</h2>
@@ -528,7 +528,7 @@ export default function SpaceDetail({ user }) {
           reviews.map((r) => (
             <div key={r.reviewId} className="card" style={{ marginBottom: 12, padding: '14px 18px', cursor: 'default' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                <span style={{ fontWeight: 700, fontSize: 13 }}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
+                <StarRating rating={r.rating} size={14} />
                 <span style={{ fontSize: 11, color: '#7a6a5a' }}>{new Date(r.createdAt).toLocaleDateString()}</span>
               </div>
               <p style={{ fontSize: 13, color: '#5a4a3a' }}>{r.comment}</p>
