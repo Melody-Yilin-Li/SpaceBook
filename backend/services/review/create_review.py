@@ -74,14 +74,18 @@ def handler(event, context):
                 ),
             }
 
-        now = datetime.now(timezone.utc)
-        end_time = datetime.fromisoformat(booking.get("endTime")).replace(tzinfo=timezone.utc)
-        if now < end_time:
-            return {
-                "statusCode": 400,
-                "headers": CORS_HEADERS,
-                "body": json.dumps({"error": "You can only review after the booking has ended"}),
-            }
+        # TIME CHECK: Set SKIP_TIME_CHECK=true in env vars to disable this during testing.
+        # In production, reviews can only be submitted after the booking end time.
+        skip_time_check = os.environ.get("SKIP_TIME_CHECK", "false") == "true"
+        if not skip_time_check:
+            now = datetime.now(timezone.utc)
+            end_time = datetime.fromisoformat(booking.get("endTime")).replace(tzinfo=timezone.utc)
+            if now < end_time:
+                return {
+                    "statusCode": 400,
+                    "headers": CORS_HEADERS,
+                    "body": json.dumps({"error": "You can only review after the booking has ended"}),
+                }
 
         review_id = str(uuid.uuid4())
         now = now.isoformat()
