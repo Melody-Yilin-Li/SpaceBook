@@ -6,6 +6,10 @@ export default function Bookings() {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
 
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState(null);
+  const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
+
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
 
@@ -48,6 +52,33 @@ export default function Bookings() {
     }
     setTimeout(() => setToast(''), 3000);
   };
+
+  const handleSubmitReview = async () => {
+    try {
+      const res = await fetch(`${API_URL}/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user?.userId,
+          spaceId: reviewTarget.spaceId,
+          spaceName: reviewTarget.spaceName,
+          bookingId: reviewTarget.bookingId,
+          rating: reviewForm.rating,
+          comment: reviewForm.comment,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to review');
+      setToast('Review submitted!');
+      setShowReviewModal(false);
+    } catch (err) {
+      setToast(err.message);
+    }
+    setTimeout(() => setToast(''), 3000);
+  };
+
+
+
 
   const formatTime = (isoString) => {
     const date = new Date(isoString);
@@ -104,6 +135,13 @@ export default function Bookings() {
                       Cancel
                     </button>
                   )}
+
+                  {b.checkedIn && (
+                    <button className="btn btn-primary" style={{ fontSize: 13 }}
+                      onClick={() => { setReviewTarget(b); setShowReviewModal(true); }}>
+                      Write a Review
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -132,6 +170,40 @@ export default function Bookings() {
             ))}
           </div>
         </>
+      )}
+
+      {showReviewModal && reviewTarget && (
+        <div className="modal-overlay" onClick={() => setShowReviewModal(false)}>
+          <div className="modal" style={{ padding: 24 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontWeight: 800, fontSize: 18, marginBottom: 4, textAlign: 'center' }}>Write a Review</h3>
+            <p style={{ textAlign: 'center', color: '#7a6a5a', fontSize: 13, marginBottom: 16 }}>{reviewTarget.spaceName}</p>
+
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ fontSize: 12, color: '#7a6a5a', marginBottom: 6, display: 'block' }}>Rating</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button key={star} type="button" onClick={() => setReviewForm({ ...reviewForm, rating: star })}
+                    style={{
+                      fontSize: 22, background: 'none', border: 'none', cursor: 'pointer',
+                      color: star <= reviewForm.rating ? '#d4713b' : '#ccc'
+                    }}>
+                    ★
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <textarea className="input" placeholder="Share your experience..."
+              value={reviewForm.comment}
+              onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+              rows={4} style={{ width: '100%', resize: 'vertical', marginBottom: 16 }} />
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowReviewModal(false)}>Cancel</button>
+              <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleSubmitReview}>Submit</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {toast && <div className="toast">{toast}</div>}

@@ -30,6 +30,7 @@ export default function SpaceDetail({ user }) {
   const [showModal, setShowModal] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [toast, setToast] = useState('');
+  const [reviews, setReviews] = useState([])
 
   // Edit form state
   const [editForm, setEditForm] = useState(null);
@@ -51,8 +52,15 @@ export default function SpaceDetail({ user }) {
     }
   };
 
+  const fetchReviews = async () => {
+    const res = await fetch(`${API_URL}/reviews?spaceId=${id}`);
+    const data = await res.json();
+    setReviews(data.reviews || []);
+  }
+
   useEffect(() => {
     fetchSpace();
+    fetchReviews();
   }, [id]);
 
   // Auto-open edit modal if ?edit=true
@@ -504,6 +512,25 @@ export default function SpaceDetail({ user }) {
           </div>
         </div>
       )}
+
+      <div style={{ marginTop: 24 }}>
+        <h3 style={{ fontWeight: 700, fontSize: 16, marginBottom: 12 }}>
+          Reviews ({reviews.length})
+        </h3>
+        {reviews.length === 0 ? (
+          <p style={{ color: '#7a6a5a', fontSize: 13 }}>No reviews yet.</p>
+        ) : (
+          reviews.map((r) => (
+            <div key={r.reviewId} className="card" style={{ marginBottom: 12, padding: '14px 18px', cursor: 'default' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                <span style={{ fontWeight: 700, fontSize: 13 }}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
+                <span style={{ fontSize: 11, color: '#7a6a5a' }}>{new Date(r.createdAt).toLocaleDateString()}</span>
+              </div>
+              <p style={{ fontSize: 13, color: '#5a4a3a' }}>{r.comment}</p>
+            </div>
+          ))
+        )}
+      </div>
 
       {toast && <div className="toast">{toast}</div>}
     </div>
