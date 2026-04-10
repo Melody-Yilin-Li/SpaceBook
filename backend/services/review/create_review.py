@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 import boto3
 
 dynamodb = boto3.resource("dynamodb")
-table = dynamodb.Table(os.environ["TABLE_NAME"])
+review_table = dynamodb.Table(os.environ["TABLE_NAME"])
+booking_table = dynamodb.Table(os.environ["BOOKING_TABLE_NAME"])
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -32,7 +33,7 @@ def handler(event, context):
                 ),
             }
 
-        response = table.get_item(Key={"bookingId": booking_id})
+        response = booking_table.get_item(Key={"bookingId": booking_id})
         booking = response.get("Item")
         if not booking:
             return {
@@ -84,7 +85,7 @@ def handler(event, context):
             "createdAt": now,
         }
 
-        table.put_item(Item=item)
+        review_table.put_item(Item=item)
 
         return {
             "statusCode": 201,
