@@ -148,13 +148,13 @@ export default function SpaceDetail({ user }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to book');
-      setToast('Booking confirmed!');
+      setToast(`Booked for ${selectedDate} at ${selectedTime}. Please check in within 5 minutes of start time or your booking will be released.`);
       setSelectedDate('');
       setSelectedTime('');
     } catch (err) {
       setToast(err.message);
     }
-    setTimeout(() => setToast(''), 3000);
+    setTimeout(() => setToast(''), 5000);
   };
 
   const openEdit = () => {
@@ -407,7 +407,8 @@ export default function SpaceDetail({ user }) {
               <h3 style={{ fontWeight: 800, fontSize: 18, marginBottom: 6 }}>Confirm Booking</h3>
               <p style={{ color: '#7a6a5a', fontSize: 13, marginBottom: 16 }}>
                 <strong>{space.name}</strong><br />
-                {selectedDate} at {selectedTime}
+                {selectedDate}<br />
+                {selectedTime} ~ {timeSlots[timeSlots.indexOf(selectedTime) + 1] || selectedTime}
               </p>
               <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
                 <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => setShowModal(false)}>Cancel</button>
