@@ -58,6 +58,19 @@ export class SpacebookStack extends cdk.Stack {
       sortKey: { name: 'startTime', type: dynamodb.AttributeType.STRING },
     });
 
+    const reviewTable = new dynamodb.Table(this, 'ReviewTable', {
+      tableName: 'SpaceBook-Reviews',
+      partitionKey: { name: 'reviewId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    reviewTable.addGlobalSecondaryIndex({
+      indexName: 'SpaceIndex',
+      partitionKey: { name: 'spaceId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'createdAt', type: dynamodb.AttributeType.STRING },
+    });
+
     // ────────────────────────────────────────────
     // S3 Bucket for Space Photos
     // ────────────────────────────────────────────
@@ -156,6 +169,19 @@ export class SpacebookStack extends cdk.Stack {
     bookingTable.grantReadWriteData(cancelBookingFn)
     bookingTable.grantReadWriteData(checkInFn)
     
+    // ────────────────────────────────────────────
+    // Reviews Service Lambdas
+    // ────────────────────────────────────────────
+    const reviewEnv = {
+      TABLE_NAME: reviewTable.tableName,                                                                                                          
+      BOOKING_TABLE_NAME: bookingTable.tableName,
+    }; 
+    const createReviewFn = createPythonLambda('CreateReviewFn', 'review', 'create_review.handler', reviewEnv);
+    const listReviewsFn = createPythonLambda('ListReviewsFn', 'review', 'list_reviews.handler', reviewEnv);
+
+    reviewTable.grantReadWriteData(createReviewFn)
+    reviewTable.grantReadData(listReviewsFn)
+    bookingTable.grantReadData(createReviewFn);
 
     // ────────────────────────────────────────────
     // API Gateway
@@ -200,6 +226,10 @@ export class SpacebookStack extends cdk.Stack {
     singleBooking.addResource('cancel').addMethod('PUT', new apigateway.LambdaIntegration(cancelBookingFn) )
     singleBooking.addResource('checkin').addMethod('PUT', new apigateway.LambdaIntegration(checkInFn));
 
+    // /reviews
+    const reviewsResource = api.root.addResource('reviews');
+    reviewsResource.addMethod('GET', new apigateway.LambdaIntegration(listReviewsFn));
+    reviewsResource.addMethod('POST', new apigateway.LambdaIntegration(createReviewFn));
 
     // ────────────────────────────────────────────
     // Outputs
