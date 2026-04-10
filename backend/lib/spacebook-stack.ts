@@ -184,15 +184,17 @@ export class SpacebookStack extends cdk.Stack {
     // Reviews Service Lambdas
     // ────────────────────────────────────────────
     const reviewEnv = {
-      TABLE_NAME: reviewTable.tableName,                                                                                                          
+      TABLE_NAME: reviewTable.tableName,
       BOOKING_TABLE_NAME: bookingTable.tableName,
-    }; 
+      SPACE_TABLE_NAME: spacesTable.tableName,
+    };
     const createReviewFn = createPythonLambda('CreateReviewFn', 'review', 'create_review.handler', reviewEnv);
     const listReviewsFn = createPythonLambda('ListReviewsFn', 'review', 'list_reviews.handler', reviewEnv);
 
-    reviewTable.grantReadWriteData(createReviewFn)
-    reviewTable.grantReadData(listReviewsFn)
+    reviewTable.grantReadWriteData(createReviewFn);
+    reviewTable.grantReadData(listReviewsFn);
     bookingTable.grantReadData(createReviewFn);
+    spacesTable.grantReadWriteData(createReviewFn);
 
     // ────────────────────────────────────────────
     // API Gateway

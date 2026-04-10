@@ -2,6 +2,7 @@ import json
 import os
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 
 import boto3
 from boto3.dynamodb.conditions import Key
@@ -9,6 +10,7 @@ from boto3.dynamodb.conditions import Key
 dynamodb = boto3.resource("dynamodb")
 review_table = dynamodb.Table(os.environ["TABLE_NAME"])
 booking_table = dynamodb.Table(os.environ["BOOKING_TABLE_NAME"])
+space_table = dynamodb.Table(os.environ["SPACE_TABLE_NAME"])
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -107,6 +109,19 @@ def handler(event, context):
         }
 
         review_table.put_item(Item=item)
+
+        # Update space rating and reviewCount
+        space_res = space_table.get_item(Key={"spaceId": space_id})
+        space = space_res.get("Item", {})
+        old_count = int(space.get("reviewCount", 0))
+        old_rating = float(space.get("rating", 0))
+        new_count = old_count + 1
+        new_rating = round((old_rating * old_count + rating) / new_count, 1)
+        space_table.update_item(
+            Key={"spaceId": space_id},
+            UpdateExpression="SET rating = :r, reviewCount = :c",
+            ExpressionAttributeValues={":r": Decimal(str(new_rating)), ":c": new_count},
+        )
 
         return {
             "statusCode": 201,
