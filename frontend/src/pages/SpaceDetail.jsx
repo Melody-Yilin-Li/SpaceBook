@@ -31,6 +31,7 @@ export default function SpaceDetail({ user }) {
   const [showEdit, setShowEdit] = useState(false);
   const [toast, setToast] = useState('');
   const [reviews, setReviews] = useState([])
+  const [bookedSlots, setBookedSlots] = useState([])
 
   // Edit form state
   const [editForm, setEditForm] = useState(null);
@@ -56,6 +57,20 @@ export default function SpaceDetail({ user }) {
     const res = await fetch(`${API_URL}/reviews?spaceId=${id}`);
     const data = await res.json();
     setReviews(data.reviews || []);
+  }
+
+  const fetchBookedSlots = async (date) => {
+    const res = await fetch(`${API_URL}/bookings?spaceId=${id}&date=${date}`);
+    const data = await res.json();
+    const slots = (data.bookings || []).map(b => {
+      const d = new Date(b.startTime + 'Z');
+      const hours = d.getUTCHours();
+      const minutes = d.getUTCMinutes();
+      const meridiem = hours >= 12 ? 'PM' : 'AM';
+      const displayHours = hours % 12 || 12;
+      return `${String(displayHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${meridiem}`;
+    });
+    setBookedSlots(slots);
   }
 
   useEffect(() => {
@@ -104,16 +119,6 @@ export default function SpaceDetail({ user }) {
   const reviewCount = space.reviewCount || 0;
   const amenities = space.amenities || [];
 
-  const getBookedSlots = (date) => {
-    const hash = date.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-    const booked = [];
-    for (let i = 0; i < timeSlots.length; i++) {
-      if ((hash * (i + 1) * 7) % 5 === 0) booked.push(timeSlots[i]);
-    }
-    return booked;
-  };
-
-  const bookedSlots = selectedDate ? getBookedSlots(selectedDate) : [];
   const fullStars = Math.floor(rating);
 
   const handleBook = () => {
@@ -319,7 +324,7 @@ export default function SpaceDetail({ user }) {
             type="date"
             className="input"
             value={selectedDate}
-            onChange={(e) => { setSelectedDate(e.target.value); setSelectedTime(''); }}
+            onChange={(e) => { setSelectedDate(e.target.value); setSelectedTime(''); fetchBookedSlots(e.target.value); }}
             min={new Date().toISOString().split('T')[0]}
             style={{ width: '100%', marginBottom: 14, fontSize: 13, padding: '8px 12px' }}
           />
