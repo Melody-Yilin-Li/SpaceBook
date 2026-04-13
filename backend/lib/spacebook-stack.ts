@@ -3,6 +3,8 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 import { Construct } from 'constructs';
 import * as path from 'path';
 
@@ -195,6 +197,21 @@ export class SpacebookStack extends cdk.Stack {
     reviewTable.grantReadData(listReviewsFn);
     bookingTable.grantReadData(createReviewFn);
     spacesTable.grantReadWriteData(createReviewFn);
+
+    // ────────────────────────────────────────────
+    // Reminder Service Lambdas
+    // ────────────────────────────────────────────
+
+    const processRemindersFn = createPythonLambda('ProcessRemindersFn', 'reminder', 'process_reminders.handler', {
+      TABLE_NAME: bookingTable.tableName,
+    });
+
+    bookingTable.grantReadData(processRemindersFn);
+
+    new events.Rule(this, 'ProcessRemindersSchedule', {
+      schedule: events.Schedule.rate(cdk.Duration.minutes(1)),
+      targets: [new targets.LambdaFunction(processRemindersFn)],
+    });
 
     // ────────────────────────────────────────────
     // API Gateway
