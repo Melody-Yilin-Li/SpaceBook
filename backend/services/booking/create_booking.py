@@ -35,20 +35,11 @@ def handler(event, context):
                 ),
             }
 
-        # PRODUCTION: Uncomment the block below before going live.
-        # Prevents users from booking past time slots.
-        # now = datetime.now(timezone.utc).isoformat()
-        # if start_time < now:
-        #     return {
-        #         "statusCode": 400,
-        #         "headers": CORS_HEADERS,
-        #         "body": json.dumps({"error": "Cannot book a time slot in the past"}),
-        #     }
-
+        # Check conflict: query confirmed bookings for this space
         response = table.query(
             IndexName="SpaceIndex",
             KeyConditionExpression=Key("spaceId").eq(space_id),
-            FilterExpression=Attr("status").eq("confirmed"),
+            FilterExpression=Attr("status").is_in(["confirmed"]),
         )
 
         existing_bookings = response.get("Items", [])
@@ -63,7 +54,7 @@ def handler(event, context):
                 }
 
         booking_id = str(uuid.uuid4())
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
 
         item = {
             "bookingId": booking_id,
@@ -75,6 +66,9 @@ def handler(event, context):
             "status": "confirmed",
             "notes": notes,
             "createdAt": now,
+            "statusHistory": [
+                {"status": "confirmed", "at": now},
+            ],
         }
 
         table.put_item(Item=item)

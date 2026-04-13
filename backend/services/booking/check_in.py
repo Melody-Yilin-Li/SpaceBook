@@ -7,7 +7,6 @@ import boto3
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(os.environ["TABLE_NAME"])
 
-
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type,Authorization",
@@ -24,7 +23,7 @@ def handler(event, context):
             return {
                 "statusCode": 400,
                 "headers": CORS_HEADERS,
-                "body": json.dumps({"error": "bookingId  is required"}),
+                "body": json.dumps({"error": "bookingId is required"}),
             }
 
         response = table.get_item(Key={"bookingId": booking_id})
@@ -68,10 +67,16 @@ def handler(event, context):
         #         "body": json.dumps({"error": "Check-in window has expired (must check in within 5 minutes of start time)"}),
         #     }
 
+        now_iso = datetime.now(timezone.utc).isoformat()
+
         table.update_item(
             Key={"bookingId": booking_id},
-            UpdateExpression="SET checkedIn = :c",
-            ExpressionAttributeValues={":c": True},
+            UpdateExpression="SET checkedIn = :c, statusHistory = list_append(if_not_exists(statusHistory, :empty), :h)",
+            ExpressionAttributeValues={
+                ":c": True,
+                ":h": [{"status": "checked_in", "at": now_iso}],
+                ":empty": [],
+            },
         )
         item["checkedIn"] = True
 

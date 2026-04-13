@@ -1,11 +1,11 @@
 import json
 import os
+from datetime import datetime, timezone
 
 import boto3
 
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(os.environ["TABLE_NAME"])
-
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -23,7 +23,7 @@ def handler(event, context):
             return {
                 "statusCode": 400,
                 "headers": CORS_HEADERS,
-                "body": json.dumps({"error": "bookingId  is required"}),
+                "body": json.dumps({"error": "bookingId is required"}),
             }
 
         response = table.get_item(Key={"bookingId": booking_id})
@@ -43,11 +43,17 @@ def handler(event, context):
                 "body": json.dumps({"error": "Booking is already cancelled"}),
             }
 
+        now_iso = datetime.now(timezone.utc).isoformat()
+
         table.update_item(
             Key={"bookingId": booking_id},
-            UpdateExpression="SET #s = :s",
+            UpdateExpression="SET #s = :s, statusHistory = list_append(if_not_exists(statusHistory, :empty), :h)",
             ExpressionAttributeNames={"#s": "status"},
-            ExpressionAttributeValues={":s": "cancelled"},
+            ExpressionAttributeValues={
+                ":s": "cancelled",
+                ":h": [{"status": "cancelled", "at": now_iso}],
+                ":empty": [],
+            },
         )
         item["status"] = "cancelled"
 

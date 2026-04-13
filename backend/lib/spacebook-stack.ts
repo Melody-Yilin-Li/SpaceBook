@@ -174,6 +174,7 @@ export class SpacebookStack extends cdk.Stack {
     const listBookingsFn = createPythonLambda('ListBookingsFn', 'booking', 'list_bookings.handler', bookingEnv);
     const cancelBookingFn = createPythonLambda('CancelBookingFn', 'booking', 'cancel_booking.handler', bookingEnv);
     const checkInFn = createPythonLambda('checkInFn', 'booking', 'check_in.handler', bookingEnv);
+    const dismissNotificationFn = createPythonLambda('DismissNotificationFn', 'booking', 'dismiss_notification.handler', bookingEnv);
 
 
     bookingTable.grantReadWriteData(createBookingFn)
@@ -181,6 +182,7 @@ export class SpacebookStack extends cdk.Stack {
     bookingTable.grantReadData(listBookingsFn)
     bookingTable.grantReadWriteData(cancelBookingFn)
     bookingTable.grantReadWriteData(checkInFn)
+    bookingTable.grantReadWriteData(dismissNotificationFn)
     
     // ────────────────────────────────────────────
     // Reviews Service Lambdas
@@ -211,6 +213,21 @@ export class SpacebookStack extends cdk.Stack {
     new events.Rule(this, 'ProcessRemindersSchedule', {
       schedule: events.Schedule.rate(cdk.Duration.minutes(1)),
       targets: [new targets.LambdaFunction(processRemindersFn)],
+    });
+
+    // ────────────────────────────────────────────
+    // Auto Release Service Lambda
+    // ────────────────────────────────────────────
+
+    const autoReleaseFn = createPythonLambda('AutoReleaseFn', 'auto_release', 'auto_release.handler', {
+      TABLE_NAME: bookingTable.tableName,
+    });
+
+    bookingTable.grantReadWriteData(autoReleaseFn);
+
+    new events.Rule(this, 'AutoReleaseSchedule', {
+      schedule: events.Schedule.rate(cdk.Duration.minutes(2)),
+      targets: [new targets.LambdaFunction(autoReleaseFn)],
     });
 
     // ────────────────────────────────────────────
@@ -255,6 +272,7 @@ export class SpacebookStack extends cdk.Stack {
     singleBooking.addMethod('GET', new apigateway.LambdaIntegration(getBookingFn))
     singleBooking.addResource('cancel').addMethod('PUT', new apigateway.LambdaIntegration(cancelBookingFn) )
     singleBooking.addResource('checkin').addMethod('PUT', new apigateway.LambdaIntegration(checkInFn));
+    singleBooking.addResource('dismiss').addMethod('PUT', new apigateway.LambdaIntegration(dismissNotificationFn));
 
     // /reviews
     const reviewsResource = api.root.addResource('reviews');
