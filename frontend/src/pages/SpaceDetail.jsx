@@ -11,7 +11,9 @@ const toISO = (date, timeStr) => {
   let [hours, minutes] = time.split(':').map(Number);
   if (meridiem === 'PM' && hours !== 12) hours += 12;
   if (meridiem === 'AM' && hours === 12) hours = 0;
-  return `${date}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
+  // Build a local Date, then convert to UTC ISO string
+  const local = new Date(`${date}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`);
+  return local.toISOString();
 };
 
 const isPast = (date, timeStr) => {
@@ -61,12 +63,16 @@ export default function SpaceDetail({ user }) {
   }
 
   const fetchBookedSlots = async (date) => {
-    const res = await fetch(`${API_URL}/bookings?spaceId=${id}&date=${date}`);
+    // Convert local date boundaries to UTC for backend query
+    const dayStart = new Date(`${date}T00:00:00`).toISOString();
+    const dayEnd = new Date(`${date}T23:59:59`).toISOString();
+    const res = await fetch(`${API_URL}/bookings?spaceId=${id}&startAfter=${dayStart}&startBefore=${dayEnd}`);
     const data = await res.json();
     const slots = (data.bookings || []).map(b => {
-      const d = new Date(b.startTime + 'Z');
-      const hours = d.getUTCHours();
-      const minutes = d.getUTCMinutes();
+      // startTime is now UTC ISO string — convert to local for display
+      const d = new Date(b.startTime);
+      const hours = d.getHours();
+      const minutes = d.getMinutes();
       const meridiem = hours >= 12 ? 'PM' : 'AM';
       const displayHours = hours % 12 || 12;
       return `${String(displayHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${meridiem}`;
@@ -78,6 +84,18 @@ export default function SpaceDetail({ user }) {
     fetchSpace();
     fetchReviews();
   }, [id]);
+
+  // Refetch booked slots when page regains focus or every 30s
+  useEffect(() => {
+    if (!selectedDate) return;
+    const handleFocus = () => fetchBookedSlots(selectedDate);
+    window.addEventListener('focus', handleFocus);
+    const interval = setInterval(() => fetchBookedSlots(selectedDate), 30000);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      clearInterval(interval);
+    };
+  }, [selectedDate]);
 
   // Auto-open edit modal if ?edit=true
   useEffect(() => {

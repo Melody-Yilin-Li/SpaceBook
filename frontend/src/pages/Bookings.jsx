@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { API_URL } from '../config';
 
-export default function Bookings() {
+export default function Bookings({ onDismiss, onNotificationsUpdate }) {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
+
 
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [reviewTarget, setReviewTarget] = useState(null);
@@ -13,12 +14,20 @@ export default function Bookings() {
 
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
-
   const fetchBookings = async () => {
     try {
       const res = await fetch(`${API_URL}/bookings?userId=${user.userId}`);
       const data = await res.json();
-      setBookings(data.bookings || []);
+      const items = data.bookings || [];
+      setBookings(items);
+
+      // Sync red dot count immediately
+      if (onNotificationsUpdate) {
+        const count = items.filter(
+          (b) => (b.status === 'released' || b.status === 'completed') && !b.notificationRead
+        ).length;
+        onNotificationsUpdate(count);
+      }
     } catch (err) {
       console.error('Failed to fetch bookings:', err);
     } finally {
@@ -41,6 +50,7 @@ export default function Bookings() {
     fetchBookings();
     fetchReviewedBookings();
   }, []);
+
 
   const handleCheckIn = async (bookingId, spaceName) => {
     try {
@@ -99,6 +109,21 @@ export default function Bookings() {
     setTimeout(() => setToast(''), 3000);
   };
 
+  const handleDismiss = async (bookingId) => {
+    // Instant UI update — hide this notification and decrement red dot
+    setBookings((prev) => prev.map((b) =>
+      b.bookingId === bookingId ? { ...b, notificationRead: true } : b
+    ));
+    if (onDismiss) onDismiss();
+
+    // Persist to backend
+    try {
+      await fetch(`${API_URL}/bookings/${bookingId}/dismiss`, { method: 'PUT' });
+    } catch (err) {
+      console.error('Failed to dismiss notification:', err);
+    }
+  };
+
   const formatTime = (isoString) => {
     const date = new Date(isoString);
     return date.toLocaleString('en-US', {
@@ -110,18 +135,78 @@ export default function Bookings() {
     });
   };
 
+  const getNotificationMessage = (booking) => {
+    if (booking.status === 'released') {
+      const hist = (booking.statusHistory || []).find(h => h.status === 'released');
+      if (hist?.reason === 'no_show') {
+        return `Your booking for "${booking.spaceName}" was released — you didn't check in within 5 minutes.`;
+      }
+      return `Your booking for "${booking.spaceName}" was released.`;
+    }
+    if (booking.status === 'completed') {
+      return `Your session at "${booking.spaceName}" has ended. Time's up!`;
+    }
+    return null;
+  };
+
+  // System notifications: released or completed bookings not yet dismissed
+  const notifications = bookings.filter(
+    (b) => (b.status === 'released' || b.status === 'completed') && !b.notificationRead
+  );
+
   const active = bookings.filter((b) => b.status === 'confirmed');
-  const past = bookings.filter((b) => b.status === 'cancelled');
+  const past = bookings.filter((b) => b.status === 'cancelled' || b.status === 'released' || b.status === 'completed');
 
   return (
     <div className="page">
       <h1 className="section-title">My Bookings</h1>
       <p className="section-subtitle"><span>Manage your upcoming reservations</span></p>
 
-      {active.length === 0 && past.length === 0 && (
+      {active.length === 0 && past.length === 0 && notifications.length === 0 && (
         <div className="empty-state">
           <div className="emoji">📭</div>
           <p>No bookings yet. Go find a space!</p>
+        </div>
+      )}
+
+      {/* System Notifications */}
+      {notifications.length > 0 && (
+        <div style={{ marginBottom: 24 }}>
+          <h3 style={{ fontWeight: 700, marginBottom: 12, fontSize: 16, color: '#5a4a3a' }}>
+            Notifications ({notifications.length})
+          </h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {notifications.map((b) => (
+              <div key={b.bookingId} style={{
+                display: 'flex',
+                alignItems: 'center',
+                padding: '14px 20px',
+                background: 'linear-gradient(135deg, #fff7ed, #fef3c7)',
+                borderRadius: 16,
+                border: '1px solid #fcd34d',
+                gap: 12,
+              }}>
+                <span style={{ fontSize: 20 }}>⚠️</span>
+                <span style={{ flex: 1, fontSize: 13, color: '#92400e', fontWeight: 500 }}>
+                  {getNotificationMessage(b)}
+                </span>
+                <button
+                  onClick={() => handleDismiss(b.bookingId)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 18,
+                    color: '#92400e',
+                    padding: '0 4px',
+                    lineHeight: 1,
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -167,7 +252,6 @@ export default function Bookings() {
                       </button>
                     )
                   )}
-
                 </div>
               </div>
             ))}
@@ -178,7 +262,7 @@ export default function Bookings() {
       {past.length > 0 && (
         <>
           <h3 style={{ fontWeight: 700, marginBottom: 16, fontSize: 16, color: '#5a4a3a' }}>
-            Cancelled ({past.length})
+            Past ({past.length})
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {past.map((b) => (
@@ -189,8 +273,8 @@ export default function Bookings() {
                     {formatTime(b.startTime)} ~ {formatTime(b.endTime)}
                   </p>
                 </div>
-                <span className="badge badge-status-cancelled" style={{ padding: '6px 16px' }}>
-                  Cancelled
+                <span className={`badge ${b.status === 'cancelled' ? 'badge-status-cancelled' : b.status === 'released' ? 'badge-status-cancelled' : 'badge-status-confirmed'}`} style={{ padding: '6px 16px' }}>
+                  {b.status === 'cancelled' ? 'Cancelled' : b.status === 'released' ? 'Released' : 'Completed'}
                 </span>
               </div>
             ))}

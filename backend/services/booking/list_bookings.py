@@ -44,6 +44,9 @@ def handler(event, context):
                 ]
             elif date:
                 items = [b for b in items if b.get("startTime", "").startswith(date) and b.get("status") == "confirmed"]
+            else:
+                # No date filter — still only return confirmed bookings
+                items = [b for b in items if b.get("status") == "confirmed"]
         else:
             return {
                 "statusCode": 400,

@@ -1,7 +1,6 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 
-export default function Navbar({ user, onLogout }) {
-  console.log('user role in Navbar:', user?.role);
+export default function Navbar({ user, onLogout, notificationCount = 0 }) {
   return (
     <nav className="navbar">
       <NavLink to="/" className="navbar-brand">SpaceBook</NavLink>
@@ -12,8 +11,28 @@ export default function Navbar({ user, onLogout }) {
         <NavLink to="/spaces" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
           Spaces
         </NavLink>
-        <NavLink to="/bookings" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+        <NavLink to="/bookings" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} style={{ position: 'relative' }}>
           My Bookings
+          {notificationCount > 0 && (
+            <span style={{
+              position: 'absolute',
+              top: -4,
+              right: -10,
+              width: 18,
+              height: 18,
+              borderRadius: '50%',
+              background: '#e24b4a',
+              color: '#fff',
+              fontSize: 10,
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              lineHeight: 1,
+            }}>
+              {notificationCount}
+            </span>
+          )}
         </NavLink>
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
