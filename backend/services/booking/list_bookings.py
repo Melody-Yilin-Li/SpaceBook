@@ -32,20 +32,9 @@ def handler(event, context):
                 IndexName="SpaceIndex", KeyConditionExpression=Key("spaceId").eq(space_id)
             )
             items = response.get("Items", [])
-            # filter by date range and confirmed status
-            start_after = params.get("startAfter", "")
-            start_before = params.get("startBefore", "")
-            if start_after and start_before:
-                items = [
-                    b for b in items
-                    if b.get("status") == "confirmed"
-                    and b.get("startTime", "") >= start_after
-                    and b.get("startTime", "") < start_before
-                ]
-            elif date:
+            if date:
                 items = [b for b in items if b.get("startTime", "").startswith(date) and b.get("status") == "confirmed"]
             else:
-                # No date filter — still only return confirmed bookings
                 items = [b for b in items if b.get("status") == "confirmed"]
         else:
             return {

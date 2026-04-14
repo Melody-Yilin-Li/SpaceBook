@@ -119,7 +119,10 @@ export class SpacebookStack extends cdk.Stack {
         handler: handler,
         timeout: cdk.Duration.seconds(15),
         memorySize: 256,
-        environment: envVars,
+        environment: {
+          TZ: 'America/Los_Angeles',
+          ...envVars,
+        },
       });
     };
 

@@ -1,7 +1,6 @@
 import json
 import os
-from datetime import datetime, timezone, timedelta
-from decimal import Decimal
+from datetime import datetime, timedelta
 
 import boto3
 from boto3.dynamodb.conditions import Attr
@@ -9,19 +8,12 @@ from boto3.dynamodb.conditions import Attr
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(os.environ["TABLE_NAME"])
 
-CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type,Authorization",
-    "Content-Type": "application/json",
-}
-
 
 def parse_time(time_str):
     try:
-        t = datetime.fromisoformat(time_str.replace("Z", "+00:00"))
-        if t.tzinfo is None:
-            t = t.replace(tzinfo=timezone.utc)
-        return t
+        # Strip trailing Z or timezone info, parse as naive local time
+        clean = time_str.replace("Z", "").split("+")[0]
+        return datetime.fromisoformat(clean)
     except (ValueError, AttributeError):
         return None
 
@@ -33,7 +25,7 @@ def handler(event, context):
     2. Expired: booking end_time passed, session is over
     """
     try:
-        now = datetime.now(timezone.utc)
+        now = datetime.now()
         now_iso = now.isoformat()
 
         response = table.scan(

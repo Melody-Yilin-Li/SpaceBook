@@ -1,7 +1,7 @@
 import json
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 import boto3
 from boto3.dynamodb.conditions import Attr, Key
@@ -54,7 +54,7 @@ def handler(event, context):
                 }
 
         booking_id = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now().isoformat()
 
         item = {
             "bookingId": booking_id,

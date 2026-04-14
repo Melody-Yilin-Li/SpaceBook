@@ -67,7 +67,7 @@ def handler(event, context):
         #         "body": json.dumps({"error": "Check-in window has expired (must check in within 5 minutes of start time)"}),
         #     }
 
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now().isoformat()
 
         table.update_item(
             Key={"bookingId": booking_id},

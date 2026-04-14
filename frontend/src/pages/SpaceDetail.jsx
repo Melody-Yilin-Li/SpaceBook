@@ -11,9 +11,7 @@ const toISO = (date, timeStr) => {
   let [hours, minutes] = time.split(':').map(Number);
   if (meridiem === 'PM' && hours !== 12) hours += 12;
   if (meridiem === 'AM' && hours === 12) hours = 0;
-  // Build a local Date, then convert to UTC ISO string
-  const local = new Date(`${date}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`);
-  return local.toISOString();
+  return `${date}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
 };
 
 const isPast = (date, timeStr) => {
@@ -63,19 +61,14 @@ export default function SpaceDetail({ user }) {
   }
 
   const fetchBookedSlots = async (date) => {
-    // Convert local date boundaries to UTC for backend query
-    const dayStart = new Date(`${date}T00:00:00`).toISOString();
-    const dayEnd = new Date(`${date}T23:59:59`).toISOString();
-    const res = await fetch(`${API_URL}/bookings?spaceId=${id}&startAfter=${dayStart}&startBefore=${dayEnd}`);
+    const res = await fetch(`${API_URL}/bookings?spaceId=${id}&date=${date}`);
     const data = await res.json();
     const slots = (data.bookings || []).map(b => {
-      // startTime is now UTC ISO string — convert to local for display
-      const d = new Date(b.startTime);
-      const hours = d.getHours();
-      const minutes = d.getMinutes();
-      const meridiem = hours >= 12 ? 'PM' : 'AM';
-      const displayHours = hours % 12 || 12;
-      return `${String(displayHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${meridiem}`;
+      const timePart = b.startTime.split('T')[1] || '';
+      const [h, m] = timePart.split(':').map(Number);
+      const meridiem = h >= 12 ? 'PM' : 'AM';
+      const displayHours = h % 12 || 12;
+      return `${String(displayHours).padStart(2, '0')}:${String(m).padStart(2, '0')} ${meridiem}`;
     });
     setBookedSlots(slots);
   }
@@ -343,7 +336,7 @@ export default function SpaceDetail({ user }) {
             className="input"
             value={selectedDate}
             onChange={(e) => { setSelectedDate(e.target.value); setSelectedTime(''); fetchBookedSlots(e.target.value); }}
-            min={new Date().toISOString().split('T')[0]}
+            min={new Date().toLocaleDateString('en-CA')}
             style={{ width: '100%', marginBottom: 14, fontSize: 13, padding: '8px 12px' }}
           />
 

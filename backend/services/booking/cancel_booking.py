@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime
 
 import boto3
 
@@ -43,7 +43,7 @@ def handler(event, context):
                 "body": json.dumps({"error": "Booking is already cancelled"}),
             }
 
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now().isoformat()
 
         table.update_item(
             Key={"bookingId": booking_id},
