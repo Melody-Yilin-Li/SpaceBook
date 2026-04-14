@@ -179,7 +179,6 @@ export class SpacebookStack extends cdk.Stack {
     const checkInFn = createPythonLambda('checkInFn', 'booking', 'check_in.handler', bookingEnv);
     const dismissNotificationFn = createPythonLambda('DismissNotificationFn', 'booking', 'dismiss_notification.handler', bookingEnv);
 
-
     bookingTable.grantReadWriteData(createBookingFn)
     bookingTable.grantReadData(getBookingFn)
     bookingTable.grantReadData(listBookingsFn)

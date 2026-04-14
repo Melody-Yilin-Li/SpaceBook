@@ -11,6 +11,7 @@ export default function Bookings({ onDismiss, onNotificationsUpdate }) {
   const [reviewTarget, setReviewTarget] = useState(null);
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
   const [reviewedBookingIds, setReviewedBookingIds] = useState(new Set());
+  const [now, setNow] = useState(() => new Date());
 
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
@@ -23,10 +24,39 @@ export default function Bookings({ onDismiss, onNotificationsUpdate }) {
 
       // Sync red dot count immediately
       if (onNotificationsUpdate) {
-        const count = items.filter(
-          (b) => (b.status === 'released' || b.status === 'completed') && !b.notificationRead
-        ).length;
-        onNotificationsUpdate(count);
+        const dNow = new Date();
+        
+        let sysCount = 0;
+        let remCount = 0;
+        
+        items.forEach((b) => {
+          // System notifications for released or completed bookings
+          if ((b.status === 'released' || b.status === 'completed') && !b.notificationRead) {
+            sysCount++;
+            return;
+          }
+          
+          if (b.status === 'confirmed' && !b.checkedIn) {
+            const startTime = new Date(b.startTime);
+            const expirationTime = new Date(startTime.getTime() + 5 * 60000);
+            
+            // If the 5 minute check-in window has passed, treat it as released locally
+            if (dNow > expirationTime) {
+              if (!b.notificationRead) {
+                sysCount++;
+              }
+              return;
+            }
+            
+            // Otherwise, it's a reminder if it's within 10 mins before start time
+            const tenMinsFromNow = new Date(dNow.getTime() + 10 * 60000);
+            if (startTime <= tenMinsFromNow) {
+              remCount++;
+            }
+          }
+        });
+        
+        onNotificationsUpdate(sysCount + remCount);
       }
     } catch (err) {
       console.error('Failed to fetch bookings:', err);
@@ -49,6 +79,8 @@ export default function Bookings({ onDismiss, onNotificationsUpdate }) {
   useEffect(() => {
     fetchBookings();
     fetchReviewedBookings();
+    const interval = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(interval);
   }, []);
 
 
@@ -150,12 +182,47 @@ export default function Bookings({ onDismiss, onNotificationsUpdate }) {
   };
 
   // System notifications: released or completed bookings not yet dismissed
-  const notifications = bookings.filter(
-    (b) => (b.status === 'released' || b.status === 'completed') && !b.notificationRead
-  );
+  const notifications = [];
+  const active = [];
+  const past = [];
+  const checkinReminders = [];
 
-  const active = bookings.filter((b) => b.status === 'confirmed');
-  const past = bookings.filter((b) => b.status === 'cancelled' || b.status === 'released' || b.status === 'completed');
+  bookings.forEach((b) => {
+    // Determine dynamic status for un-checked-in, confirmed bookings past 5 minutes
+    let currentStatus = b.status;
+    let isFakeReleased = false;
+
+    if (currentStatus === 'confirmed' && !b.checkedIn) {
+      const startTime = new Date(b.startTime);
+      const expirationTime = new Date(startTime.getTime() + 5 * 60000);
+      
+      if (now > expirationTime) {
+        currentStatus = 'released';
+        isFakeReleased = true;
+      }
+    }
+
+    const fakeHist = isFakeReleased ? [{ status: 'released', reason: 'no_show', at: now.toISOString() }] : b.statusHistory;
+    const computedBooking = { ...b, status: currentStatus, statusHistory: fakeHist };
+
+    // Categorize based on the determined status
+    if ((currentStatus === 'released' || currentStatus === 'completed') && !b.notificationRead) {
+      notifications.push(computedBooking);
+    }
+
+    if (currentStatus === 'confirmed') {
+      active.push(computedBooking);
+      
+      const startTime = new Date(b.startTime);
+      const tenMinsFromNow = new Date(now.getTime() + 10 * 60000);
+      // It is confirmed and still not expired. Show it if we are within 10 minutes prior to start time.
+      if (startTime <= tenMinsFromNow && !b.checkedIn) {
+        checkinReminders.push(computedBooking);
+      }
+    } else if (currentStatus === 'cancelled' || currentStatus === 'released' || currentStatus === 'completed') {
+      past.push(computedBooking);
+    }
+  });
 
   return (
     <div className="page">
@@ -169,13 +236,49 @@ export default function Bookings({ onDismiss, onNotificationsUpdate }) {
         </div>
       )}
 
-      {/* System Notifications */}
-      {notifications.length > 0 && (
+      {/* Combined Notifications Section */}
+      {(checkinReminders.length > 0 || notifications.length > 0) && (
         <div style={{ marginBottom: 24 }}>
           <h3 style={{ fontWeight: 700, marginBottom: 12, fontSize: 16, color: '#5a4a3a' }}>
-            Notifications ({notifications.length})
+            Notifications ({notifications.length + checkinReminders.length})
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {/* Reminders */}
+            {checkinReminders.map((b) => (
+              <div key={`rem-${b.bookingId}`} style={{
+                display: 'flex',
+                alignItems: 'center',
+                padding: '14px 20px',
+                background: 'linear-gradient(135deg, #e0f2fe, #bae6fd)',
+                borderRadius: 16,
+                border: '1px solid #7dd3fc',
+                gap: 12,
+              }}>
+                <span style={{ fontSize: 20 }}>⏰</span>
+                <span style={{ flex: 1, fontSize: 13, color: '#0369a1', fontWeight: 600 }}>
+                  It's time! You can check in now for {b.spaceName}.
+                </span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    onClick={() => handleCheckIn(b.bookingId, b.spaceName)}
+                    style={{
+                      background: '#0284c7',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: 13,
+                      color: 'white',
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      fontWeight: 600
+                    }}
+                  >
+                    Check In
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {/* System Notifications */}
             {notifications.map((b) => (
               <div key={b.bookingId} style={{
                 display: 'flex',

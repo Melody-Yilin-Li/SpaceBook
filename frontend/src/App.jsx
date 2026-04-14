@@ -21,18 +21,27 @@ export default function App() {
     }
   }, []);
 
-  // Poll for system notifications (released / completed bookings)
+  const [now, setNow] = useState(() => new Date());
+  
+  // Timer to keep 'now' up to date every 5 seconds
   useEffect(() => {
-    if (!user) return;
+    const timer = setInterval(() => setNow(new Date()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const [bookings, setBookings] = useState([]);
+
+  // Poll for bookings to update notifications
+  useEffect(() => {
+    if (!user) {
+      setBookings([]);
+      return;
+    }
     const check = async () => {
       try {
         const res = await fetch(`${API_URL}/bookings?userId=${user.userId}`);
         const data = await res.json();
-        const bookings = data.bookings || [];
-        const systemEvents = bookings.filter(
-          (b) => (b.status === 'released' || b.status === 'completed') && !b.notificationRead
-        );
-        setNotificationCount(systemEvents.length);
+        setBookings(data.bookings || []);
       } catch (e) {
         /* ignore */
       }
@@ -41,6 +50,37 @@ export default function App() {
     const interval = setInterval(check, 30000);
     return () => clearInterval(interval);
   }, [user]);
+
+  // Compute notification count dynamically based on the current 'now' state
+  useEffect(() => {
+    let sysCount = 0;
+    let remCount = 0;
+
+    bookings.forEach((b) => {
+      if ((b.status === 'released' || b.status === 'completed') && !b.notificationRead) {
+        sysCount++;
+        return;
+      }
+      
+      if (b.status === 'confirmed' && !b.checkedIn) {
+        const startTime = new Date(b.startTime);
+        const expirationTime = new Date(startTime.getTime() + 5 * 60000);
+        
+        if (now > expirationTime) {
+          if (!b.notificationRead) {
+            sysCount++;
+          }
+          return;
+        }
+
+        const tenMinsFromNow = new Date(now.getTime() + 10 * 60000);
+        if (startTime <= tenMinsFromNow) {
+          remCount++;
+        }
+      }
+    });
+    setNotificationCount(sysCount + remCount);
+  }, [bookings, now]);
 
   const handleLogin = (userData) => {
     setUser(userData);
