@@ -5,6 +5,10 @@ import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
+import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
+import * as lambdaEventSources from 'aws-cdk-lib/aws-lambda-event-sources';
 import { Construct } from 'constructs';
 import * as path from 'path';
 
@@ -233,6 +237,84 @@ export class SpacebookStack extends cdk.Stack {
     });
 
     // ────────────────────────────────────────────
+    // Analytics Service
+    // ────────────────────────────────────────────
+
+    const analyticsTable = new dynamodb.Table(this, 'AnalyticsTable', {
+      tableName: 'SpaceBook-Analytics',
+      partitionKey: { name: 'metricType', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'metricKey', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    // SNS Topic for analytics events
+    const analyticsEventsTopic = new sns.Topic(this, 'AnalyticsEventsTopic', {
+      topicName: 'SpaceBook-AnalyticsEvents',
+    });
+
+    // SQS Queue + Dead Letter Queue
+    const analyticsDLQ = new sqs.Queue(this, 'AnalyticsDLQ', {
+      queueName: 'SpaceBook-AnalyticsDLQ',
+      retentionPeriod: cdk.Duration.days(14),
+    });
+
+    const analyticsQueue = new sqs.Queue(this, 'AnalyticsQueue', {
+      queueName: 'SpaceBook-AnalyticsQueue',
+      visibilityTimeout: cdk.Duration.seconds(60),
+      deadLetterQueue: {
+        queue: analyticsDLQ,
+        maxReceiveCount: 3,
+      },
+    });
+
+    // Subscribe SQS to SNS
+    analyticsEventsTopic.addSubscription(
+      new subscriptions.SqsSubscription(analyticsQueue)
+    );
+
+    // Analytics Lambdas
+    const processAnalyticsEventFn = createPythonLambda(
+      'ProcessAnalyticsEventFn',
+      'analytics',
+      'process_event.handler',
+      { ANALYTICS_TABLE_NAME: analyticsTable.tableName }
+    );
+
+    const getAnalyticsFn = createPythonLambda(
+      'GetAnalyticsFn',
+      'analytics',
+      'get_analytics.handler',
+      {
+        ANALYTICS_TABLE_NAME: analyticsTable.tableName,
+        USERS_TABLE_NAME: usersTable.tableName,
+      }
+    );
+
+    analyticsTable.grantReadWriteData(processAnalyticsEventFn);
+    analyticsTable.grantReadData(getAnalyticsFn);
+    usersTable.grantReadData(getAnalyticsFn);
+
+    // SQS triggers the analytics processor
+    processAnalyticsEventFn.addEventSource(
+      new lambdaEventSources.SqsEventSource(analyticsQueue, { batchSize: 10 })
+    );
+
+    // Grant existing Lambdas permission to publish to SNS
+    analyticsEventsTopic.grantPublish(createBookingFn);
+    analyticsEventsTopic.grantPublish(cancelBookingFn);
+    analyticsEventsTopic.grantPublish(checkInFn);
+    analyticsEventsTopic.grantPublish(autoReleaseFn);
+    analyticsEventsTopic.grantPublish(createReviewFn);
+
+    // Add SNS topic ARN to existing Lambdas
+    createBookingFn.addEnvironment('SNS_TOPIC_ARN', analyticsEventsTopic.topicArn);
+    cancelBookingFn.addEnvironment('SNS_TOPIC_ARN', analyticsEventsTopic.topicArn);
+    checkInFn.addEnvironment('SNS_TOPIC_ARN', analyticsEventsTopic.topicArn);
+    autoReleaseFn.addEnvironment('SNS_TOPIC_ARN', analyticsEventsTopic.topicArn);
+    createReviewFn.addEnvironment('SNS_TOPIC_ARN', analyticsEventsTopic.topicArn);
+
+    // ────────────────────────────────────────────
     // API Gateway
     // ────────────────────────────────────────────
 
@@ -280,6 +362,10 @@ export class SpacebookStack extends cdk.Stack {
     const reviewsResource = api.root.addResource('reviews');
     reviewsResource.addMethod('GET', new apigateway.LambdaIntegration(listReviewsFn));
     reviewsResource.addMethod('POST', new apigateway.LambdaIntegration(createReviewFn));
+
+    // /analytics
+    const analyticsResource = api.root.addResource('analytics');
+    analyticsResource.addMethod('GET', new apigateway.LambdaIntegration(getAnalyticsFn));
 
     // ────────────────────────────────────────────
     // Outputs

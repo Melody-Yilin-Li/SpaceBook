@@ -9,6 +9,8 @@ from boto3.dynamodb.conditions import Key
 
 dynamodb = boto3.resource("dynamodb")
 review_table = dynamodb.Table(os.environ["TABLE_NAME"])
+sns_client = boto3.client("sns")
+SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "")
 booking_table = dynamodb.Table(os.environ["BOOKING_TABLE_NAME"])
 space_table = dynamodb.Table(os.environ["SPACE_TABLE_NAME"])
 
@@ -124,6 +126,24 @@ def handler(event, context):
             UpdateExpression="SET rating = :r, reviewCount = :c",
             ExpressionAttributeValues={":r": Decimal(str(new_rating)), ":c": new_count},
         )
+
+        if SNS_TOPIC_ARN:
+            try:
+                sns_client.publish(
+                    TopicArn=SNS_TOPIC_ARN,
+                    Message=json.dumps({
+                        "eventType": "review_created",
+                        "spaceId": space_id,
+                        "spaceName": space_name,
+                        "userId": user_id,
+                        "bookingId": booking_id,
+                        "rating": rating,
+                        "timestamp": now,
+                    }),
+                    Subject="ReviewCreated",
+                )
+            except Exception as sns_err:
+                print(f"Failed to publish analytics event: {sns_err}")
 
         return {
             "statusCode": 201,

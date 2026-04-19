@@ -34,6 +34,11 @@ export default function Navbar({ user, onLogout, notificationCount = 0 }) {
             </span>
           )}
         </NavLink>
+        {user && user.role === 'admin' && (
+          <NavLink to="/analytics" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            Analytics
+          </NavLink>
+        )}
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <NavLink to="/profile" style={{

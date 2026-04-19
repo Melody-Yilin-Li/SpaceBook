@@ -6,6 +6,8 @@ import boto3
 
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(os.environ["TABLE_NAME"])
+sns_client = boto3.client("sns")
+SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "")
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -71,14 +73,35 @@ def handler(event, context):
 
         table.update_item(
             Key={"bookingId": booking_id},
-            UpdateExpression="SET checkedIn = :c, statusHistory = list_append(if_not_exists(statusHistory, :empty), :h)",
+            UpdateExpression="SET checkedIn = :c, #s = :st, statusHistory = list_append(if_not_exists(statusHistory, :empty), :h)",
+            ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={
                 ":c": True,
+                ":st": "checked_in",
                 ":h": [{"status": "checked_in", "at": now_iso}],
                 ":empty": [],
             },
         )
         item["checkedIn"] = True
+        item["status"] = "checked_in"
+
+        if SNS_TOPIC_ARN:
+            try:
+                sns_client.publish(
+                    TopicArn=SNS_TOPIC_ARN,
+                    Message=json.dumps({
+                        "eventType": "booking_checked_in",
+                        "spaceId": item.get("spaceId", ""),
+                        "spaceName": item.get("spaceName", ""),
+                        "startTime": item.get("startTime", ""),
+                        "userId": item.get("userId", ""),
+                        "bookingId": booking_id,
+                        "timestamp": now_iso,
+                    }),
+                    Subject="BookingCheckedIn",
+                )
+            except Exception as sns_err:
+                print(f"Failed to publish analytics event: {sns_err}")
 
         return {
             "statusCode": 200,
