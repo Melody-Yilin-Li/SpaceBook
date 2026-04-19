@@ -7,6 +7,8 @@ from boto3.dynamodb.conditions import Attr
 
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(os.environ["TABLE_NAME"])
+sns_client = boto3.client("sns")
+SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "")
 
 
 def parse_time(time_str):
@@ -29,7 +31,7 @@ def handler(event, context):
         now_iso = now.isoformat()
 
         response = table.scan(
-            FilterExpression=Attr("status").eq("confirmed")
+            FilterExpression=Attr("status").is_in(["confirmed", "checked_in"])
         )
         bookings = response.get("Items", [])
 
@@ -59,6 +61,24 @@ def handler(event, context):
                 )
                 released_noshow.append(booking_id)
 
+                if SNS_TOPIC_ARN:
+                    try:
+                        sns_client.publish(
+                            TopicArn=SNS_TOPIC_ARN,
+                            Message=json.dumps({
+                                "eventType": "booking_released",
+                                "spaceId": b.get("spaceId", ""),
+                                "spaceName": b.get("spaceName", ""),
+                                "startTime": b.get("startTime", ""),
+                                "userId": b.get("userId", ""),
+                                "bookingId": booking_id,
+                                "timestamp": now_iso,
+                            }),
+                            Subject="BookingReleased",
+                        )
+                    except Exception as sns_err:
+                        print(f"Failed to publish analytics event: {sns_err}")
+
             # Case 2: Expired — end time passed, checked in but session over
             elif checked_in and now > end_time:
                 table.update_item(
@@ -72,6 +92,24 @@ def handler(event, context):
                     },
                 )
                 released_expired.append(booking_id)
+
+                if SNS_TOPIC_ARN:
+                    try:
+                        sns_client.publish(
+                            TopicArn=SNS_TOPIC_ARN,
+                            Message=json.dumps({
+                                "eventType": "booking_completed",
+                                "spaceId": b.get("spaceId", ""),
+                                "spaceName": b.get("spaceName", ""),
+                                "startTime": b.get("startTime", ""),
+                                "userId": b.get("userId", ""),
+                                "bookingId": booking_id,
+                                "timestamp": now_iso,
+                            }),
+                            Subject="BookingCompleted",
+                        )
+                    except Exception as sns_err:
+                        print(f"Failed to publish analytics event: {sns_err}")
 
         print(f"Released {len(released_noshow)} no-show bookings: {released_noshow}")
         print(f"Completed {len(released_expired)} expired bookings: {released_expired}")

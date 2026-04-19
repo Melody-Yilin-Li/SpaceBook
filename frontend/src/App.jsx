@@ -7,6 +7,7 @@ import SpaceDetail from './pages/SpaceDetail';
 import Bookings from './pages/Bookings';
 import Login from './pages/Login';
 import Profile from './pages/Profile';
+import Analytics from './pages/Analytics';
 import { API_URL } from './config';
 import './App.css';
 
@@ -103,6 +104,7 @@ export default function App() {
         <Route path="/bookings" element={<Bookings onDismiss={() => setNotificationCount((c) => Math.max(0, c - 1))} onNotificationsUpdate={setNotificationCount} />} />
         <Route path="/login" element={<Login user={user} onLogin={handleLogin} />} />
         <Route path="/profile" element={<Profile user={user} onLogin={handleLogin} />} />
+        <Route path="/analytics" element={<Analytics user={user} />} />
       </Routes>
     </>
   );

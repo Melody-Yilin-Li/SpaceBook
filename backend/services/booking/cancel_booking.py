@@ -6,6 +6,8 @@ import boto3
 
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(os.environ["TABLE_NAME"])
+sns_client = boto3.client("sns")
+SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "")
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -56,6 +58,24 @@ def handler(event, context):
             },
         )
         item["status"] = "cancelled"
+
+        if SNS_TOPIC_ARN:
+            try:
+                sns_client.publish(
+                    TopicArn=SNS_TOPIC_ARN,
+                    Message=json.dumps({
+                        "eventType": "booking_cancelled",
+                        "spaceId": item.get("spaceId", ""),
+                        "spaceName": item.get("spaceName", ""),
+                        "startTime": item.get("startTime", ""),
+                        "userId": item.get("userId", ""),
+                        "bookingId": booking_id,
+                        "timestamp": now_iso,
+                    }),
+                    Subject="BookingCancelled",
+                )
+            except Exception as sns_err:
+                print(f"Failed to publish analytics event: {sns_err}")
 
         return {
             "statusCode": 200,

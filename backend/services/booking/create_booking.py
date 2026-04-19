@@ -8,6 +8,8 @@ from boto3.dynamodb.conditions import Attr, Key
 
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table(os.environ["TABLE_NAME"])
+sns_client = boto3.client("sns")
+SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "")
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -72,6 +74,25 @@ def handler(event, context):
         }
 
         table.put_item(Item=item)
+
+        if SNS_TOPIC_ARN:
+            try:
+                sns_client.publish(
+                    TopicArn=SNS_TOPIC_ARN,
+                    Message=json.dumps({
+                        "eventType": "booking_created",
+                        "spaceId": space_id,
+                        "spaceName": space_name,
+                        "spaceType": body.get("spaceType", ""),
+                        "startTime": start_time,
+                        "userId": user_id,
+                        "bookingId": booking_id,
+                        "timestamp": now,
+                    }),
+                    Subject="BookingCreated",
+                )
+            except Exception as sns_err:
+                print(f"Failed to publish analytics event: {sns_err}")
 
         return {
             "statusCode": 201,

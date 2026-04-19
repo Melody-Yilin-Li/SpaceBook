@@ -152,6 +152,7 @@ export default function SpaceDetail({ user }) {
           userId: user?.userId,
           spaceId: id,
           spaceName: space.name,
+          spaceType: space.type || '',
           startTime,
           endTime,
           notes: '',
